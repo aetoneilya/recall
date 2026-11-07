@@ -1,6 +1,6 @@
-import { BATCH, newCardState, type CardState, type Direction, type Fact, type QueueItem, type Word, type WordQueueItem } from '@recall/core'
+import { BATCH, newCardState, type CardState, type Direction, type Fact, type FactQueueItem, type QueueItem, type Word, type WordQueueItem } from '@recall/core'
 import { describe, expect, it } from 'vitest'
-import { applyRating, buildQueue, counts, deckCounts, dropWord, emptyQueue, GAP_CARDS, GAP_MS, keepExercises, LEARN_AHEAD_MS, nextItem, patchFact, patchWord, peekNext, practiceStep, RECENT_MAX, rested, upcoming, withSchedules, type QueueState, type Shown } from './queue.ts'
+import { applyRating, buildQueue, counts, deckCounts, dropWord, emptyQueue, GAP_CARDS, GAP_MS, keepExercises, LEARN_AHEAD_MS, nextItem, patchFact, patchWord, peekNext, practiceStep, RECENT_MAX, rested, shownCard, upcoming, withSchedules, type QueueState, type Shown } from './queue.ts'
 
 const day = { timeZone: 'Europe/Moscow', startHour: 4 }
 // 13:00 MSK; the study day ends at 04:00 MSK tomorrow.
@@ -461,9 +461,83 @@ function fact(id: string, deckId = 'dk_t'): Fact {
   return { id, deckId, front: 'What is CAS?', back: 'Compare-and-swap.', tags: [], status: 'active', createdBy: 'import', createdAt: now.toISOString(), updatedAt: now.toISOString() }
 }
 
-function factItem(cardId: string, factId: string, schedule: CardState, deckId = 'dk_t'): QueueItem {
+function factItem(cardId: string, factId: string, schedule: CardState, deckId = 'dk_t'): FactQueueItem {
   return { kind: 'fact', card: { id: cardId, wordId: null, factId, direction: 'forward', suspended: false, schedule }, fact: fact(factId, deckId), deckName: 'Concurrency' }
 }
+
+describe('grammar spacing', () => {
+  const grammar = (id: string, schedule = reviewState(min(-60))): QueueItem => ({
+    ...factItem(id, `ft_${id}`, schedule), fact: { ...fact(`ft_${id}`), tags: ['Grammar/Tenses'] },
+  })
+  const recent = (n: number): Shown[] => [shownCard(grammar('previous'), now), ...Array.from({ length: n }, (_, i) => shownCard(item(`o${i}`, `no${i}`, reviewState(min(-60))), now))]
+
+  it('spaces different new, review and learning grammar cards by nine other ratings', () => {
+    const gs = [grammar('g1', newCardState(now)), grammar('g2'), grammar('g3', learningState(min(-1)))]
+    const words = Array.from({ length: 18 }, (_, i) => item(`w${i}`, `nw${i}`, reviewState(min(-60))))
+    let q = buildQueue([...gs, ...words], {}, {}, now, day)
+    let history: Shown[] = []
+    const positions: number[] = []
+    for (let i = 0; i < 21; i++) {
+      const cur = nextItem(q, now, history)!
+      expect(cur).not.toBeNull()
+      const shown = shownCard(cur, now)
+      if (shown.grammar) positions.push(i)
+      q = applyRating(q, cur, 4, now, day).queue
+      history = [...history, shown].slice(-RECENT_MAX)
+    }
+    expect(positions).toEqual([0, 10, 20])
+  })
+
+  it('also recognises an untagged rule served with exercises', () => {
+    const rule = { ...factItem('rule', 'ft_rule', newCardState(now)), exercises: [{ id: 'ex', type: 'gap' as const, prompt: '___', answer: 'a', accepted: [], explain: null }] } as QueueItem
+    expect(shownCard(rule, now).grammar).toBe(true)
+    const q: QueueState = { ...emptyQueue(), main: [grammar('theory')] }
+    expect(nextItem(q, now, [shownCard(rule, now)])).toBeNull()
+  })
+
+  it('skips blocked due learning grammar and preserves the order of other cards', () => {
+    const q: QueueState = { main: [grammar('g2'), item('w', 'nw', newCardState(now))], learning: [grammar('g1', learningState(min(-1)))], buried: {} }
+    expect(nextItem(q, now, recent(8))?.card.id).toBe('w')
+    expect(nextItem(q, now, recent(9))?.card.id).toBe('g1')
+  })
+
+  it('ends when only blocked grammar is left, without a time bypass or wake timer', () => {
+    const q: QueueState = { main: [grammar('new', newCardState(now)), grammar('review')], learning: [grammar('learn', learningState(min(-1)))], buried: {} }
+    for (const at of [now, min(60)]) {
+      expect(nextItem(q, at, recent(8))).toBeNull()
+      expect(upcoming(q, at, recent(8))).toBeNull()
+    }
+    expect(counts(q)).toEqual({ new: 1, review: 1, learning: 1 })
+  })
+
+  it('can still wake for a later non-grammar learning card', () => {
+    const q: QueueState = { main: [grammar('g')], learning: [item('later', 'nlater', learningState(min(45)))], buried: {} }
+    expect(nextItem(q, now, recent(0))).toBeNull()
+    expect(upcoming(q, now, recent(0))).toMatchObject({ item: { card: { id: 'later' } }, at: min(25), n: 1 })
+  })
+
+  it('does not open a ten-card round made entirely of grammar', () => {
+    const q: QueueState = { ...emptyQueue(), learning: Array.from({ length: BATCH }, (_, i) => grammar(`g${i}`, learningState(min(-1)))) }
+    expect(nextItem(q, now, [], true)).toBeNull()
+    expect(upcoming(q, now, [], true)).toBeNull()
+  })
+
+  it('opens a round with nine other cards to unlock its grammar', () => {
+    const words = Array.from({ length: 9 }, (_, i) => item(`w${i}`, `nw${i}`, learningState(min(30))))
+    const q: QueueState = { ...emptyQueue(), learning: [grammar('g', learningState(min(-1))), ...words] }
+    expect(nextItem(q, now, recent(0), true)).toBeNull()
+    expect(upcoming(q, now, recent(0), true)).toMatchObject({ item: { card: { id: 'w0' } }, at: min(10), n: 10 })
+  })
+
+  it('previews the same next card as a rating, including the grammar flag', () => {
+    const q: QueueState = { ...emptyQueue(), main: [grammar('g1'), grammar('g2'), item('w', 'nw', reviewState(min(-60)))] }
+    const cur = nextItem(q, now)!
+    expect(peekNext(q, cur, now)?.card.id).toBe('w')
+    const after = applyRating(q, cur, 4, now, day).queue
+    expect(nextItem(after, now, [shownCard(cur, now)])?.card.id).toBe('w')
+    expect(peekNext(after, after.main[1]!, now, recent(8))?.card.id).toBe('g2')
+  })
+})
 
 describe('facts in the queue', () => {
   it('queues facts next to words and buries by the fact', () => {

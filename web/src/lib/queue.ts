@@ -1,7 +1,7 @@
 // Local review queue: what to show next and how a rating changes the queue.
 // Pure functions over immutable state so undo is just "restore the previous
 // state" and the logic is testable without a DOM.
-import { BATCH, dayStart, isLearningState, itemOf, nextDayStart, planToday, review, todaySlot, type CardFacts, type CardState, type DayOptions, type Fact, type QueueItem, type Rating, type TodayCard, type Word } from '@recall/core'
+import { BATCH, dayStart, grammarSlots, isGrammar, isLearningState, itemOf, nextDayStart, planToday, review, todaySlot, type CardFacts, type CardState, type DayOptions, type Fact, type QueueItem, type Rating, type TodayCard, type Word } from '@recall/core'
 import type { Scheduler } from './fsrs.ts'
 
 export interface QueueState {
@@ -36,6 +36,12 @@ export const RECENT_MAX = GAP_CARDS + 1
 export interface Shown {
   cardId: string
   at: number
+  // Absent in caches made before grammar pacing.
+  grammar?: boolean
+}
+
+export function shownCard(it: QueueItem, now: Date): Shown {
+  return { cardId: it.card.id, at: now.getTime(), grammar: isGrammar(itemFacts(it)) }
 }
 
 export const emptyQueue = (): QueueState => ({ main: [], learning: [], buried: {} })
@@ -105,17 +111,31 @@ export function rested(cardId: string, recent: readonly Shown[], now: number): b
 // usual, learning cards joining it as they come due.
 const gated = (q: QueueState, closed: boolean) => closed && q.main.length === 0
 
+// A round must have enough non-grammar cards to space out its grammar.
+function pacedCount(items: QueueItem[], recent: readonly Shown[]): number {
+  const grammar = items.filter((it) => isGrammar(itemFacts(it))).length
+  const others = items.length - grammar
+  return others + Math.min(grammar, grammarSlots(others, recent))
+}
+
+export function grammarLimited(q: QueueState, recent: readonly Shown[]): boolean {
+  return pacedCount(allItems(q), recent) < remaining(q)
+}
+
 // The card to show: a learning card that is due, then the main queue, then
 // (nothing else left) a learning card due within the learn-ahead window.
 // Every pick keeps the minimum gap (`rested`), so a card is never pulled
 // early before the gap holds for it. With the latch closed, nothing until
-// a round's worth is showable.
-export function nextItem(q: QueueState, now: Date, recent: readonly Shown[] = [], closed = false): QueueItem | null {
+// a round's worth is showable. Grammar history can extend before today's
+// repeat-gap history, so changing the day doesn't open a grammar slot.
+export function nextItem(q: QueueState, now: Date, recent: readonly Shown[] = [], closed = false, grammarHistory: readonly Shown[] = recent): QueueItem | null {
   const t = now.getTime()
-  const ok = (it: QueueItem) => rested(it.card.id, recent, t)
-  const ahead = (it: QueueItem) => due(it) <= t + LEARN_AHEAD_MS && ok(it)
-  if (gated(q, closed) && q.learning.filter(ahead).length < BATCH) return null
-  return q.learning.find((it) => due(it) <= t && ok(it)) ?? q.main.find(ok) ?? q.learning.find(ahead) ?? null
+  const ready = (it: QueueItem) => rested(it.card.id, recent, t)
+  const grammarReady = grammarSlots(0, grammarHistory) > 0
+  const ok = (it: QueueItem) => ready(it) && (grammarReady || !isGrammar(itemFacts(it)))
+  const ahead = (it: QueueItem) => due(it) <= t + LEARN_AHEAD_MS
+  if (gated(q, closed) && pacedCount(q.learning.filter((it) => ahead(it) && ready(it)), grammarHistory) < BATCH) return null
+  return q.learning.find((it) => due(it) <= t && ok(it)) ?? q.main.find(ok) ?? q.learning.find((it) => ahead(it) && ok(it)) ?? null
 }
 
 // When a card becomes showable by nextItem's rules, with nothing rated
@@ -129,26 +149,30 @@ function showableAt(it: QueueItem, inMain: boolean, recent: readonly Shown[], t:
 // and how many are showable then; null when nothing comes back today. With
 // the latch closed that is when the BATCH-th learning card is showable, and
 // with fewer than BATCH left, never (they wait for tomorrow).
-export function upcoming(q: QueueState, now: Date, recent: readonly Shown[] = [], closed = false): { item: QueueItem; at: Date; n: number } | null {
+export function upcoming(q: QueueState, now: Date, recent: readonly Shown[] = [], closed = false, grammarHistory: readonly Shown[] = recent): { item: QueueItem; at: Date; n: number } | null {
   const t = now.getTime()
-  const times = [...q.main.map((it) => showableAt(it, true, recent, t)), ...q.learning.map((it) => showableAt(it, false, recent, t))].sort((a, b) => a - b)
-  const k = gated(q, closed) ? BATCH : 1
-  if (times.length < k) return null
-  const at = Math.max(t, times[k - 1]!)
-  const item = nextItem(q, new Date(at), recent, closed)
-  return item && { item, at: new Date(at), n: times.filter((x) => x <= at).length }
+  const candidates = [...q.main.map((it) => ({ it, at: showableAt(it, true, recent, t) })), ...q.learning.map((it) => ({ it, at: showableAt(it, false, recent, t) }))]
+  // A blocked grammar card has no wake time of its own; a later word may
+  // still open a round. Ask the same picker at each possible opening time.
+  const times = [...new Set(candidates.map((c) => Math.max(t, c.at)))].sort((a, b) => a - b)
+  for (const at of times) {
+    const item = nextItem(q, new Date(at), recent, closed, grammarHistory)
+    if (item) return { item, at: new Date(at), n: pacedCount(candidates.filter((c) => c.at <= at).map((c) => c.it), grammarHistory) }
+  }
+  return null
 }
 
 // The card nextItem would show once `current` is rated now, so the stack can
 // show it underneath: the same rules, gap, learn-ahead and latch included.
 // The rating's outcome doesn't matter: the card just rated is never picked
 // straight away (the gap), so it can be left out.
-export function peekNext(q: QueueState, current: QueueItem, now: Date, recent: readonly Shown[] = [], closed = false): QueueItem | null {
+export function peekNext(q: QueueState, current: QueueItem, now: Date, recent: readonly Shown[] = [], closed = false, grammarHistory: readonly Shown[] = recent): QueueItem | null {
   const id = itemOf(current).id
   // What a rating leaves: the card and its review/new siblings go; a learning sibling stays.
   const keep = (x: QueueItem) => itemOf(x).id !== id || (x.card.id !== current.card.id && isLearning(x.card.schedule))
   const after: QueueState = { ...q, main: q.main.filter(keep), learning: q.learning.filter(keep) }
-  return nextItem(after, now, [...recent, { cardId: current.card.id, at: now.getTime() }], closed)
+  const shown = shownCard(current, now)
+  return nextItem(after, now, [...recent, shown], closed, [...grammarHistory, shown])
 }
 
 export interface Rated {

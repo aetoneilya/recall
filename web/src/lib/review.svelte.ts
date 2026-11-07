@@ -5,7 +5,7 @@ import { api, flushNow, kv, outbox, scheduleFlush, status } from './app.svelte.t
 import { AuthError, NetworkError, normalizeItem } from './api.ts'
 import { getDecks } from './decks.ts'
 import { fsrs } from './fsrs.ts'
-import { applyRating, buildQueue, counts, dropWord, emptyQueue, itemFacts, keepExercises, nextItem, patchFact, patchWord, peekNext, RECENT_MAX, remaining, upcoming, withSchedules, type Counts, type QueueState, type Shown } from './queue.ts'
+import { applyRating, buildQueue, counts, dropWord, emptyQueue, grammarLimited, itemFacts, keepExercises, nextItem, patchFact, patchWord, peekNext, RECENT_MAX, remaining, shownCard, upcoming, withSchedules, type Counts, type QueueState, type Shown } from './queue.ts'
 import type { DeckSettings, DeckWithCounts, FactItem, QueueDeck, WordItem } from './types.ts'
 import { haptic } from './telegram.ts'
 import { errorText, showToast } from './toast.svelte.ts'
@@ -53,6 +53,8 @@ interface Cache {
   missed?: Missed[]
   // The latest ratings: the minimum gap survives a reload (absent on older caches).
   recent?: Shown[]
+  // Grammar spacing continues across study days; the repeat gap does not.
+  grammarBeforeDay?: Shown[]
   // Decks whose session ended today (the latch between rounds), likewise.
   ended?: string[]
   fetchedAt?: number
@@ -113,11 +115,13 @@ const STALE_MS = 60_000
 export interface ComeBack {
   n: number
   at: Date | null
+  needsOtherCards?: boolean
 }
 
 // The summary's quiet line about them.
 export function comeBackText(back: ComeBack, now: number): string {
   const cards = `${back.n} ${back.n === 1 ? 'card' : 'cards'}`
+  if (back.needsOtherCards) return `${cards} left · grammar needs other reviews`
   if (!back.at) return `${cards} ${back.n === 1 ? 'waits' : 'wait'} for tomorrow`
   const m = Math.max(1, Math.round((back.at.getTime() - now) / 60_000))
   return `Next round: ${cards} in ~${m} min`
@@ -158,6 +162,10 @@ class ReviewSession {
   // The latest ratings, oldest first: the minimum gap before a card comes
   // back. Persisted with the day's cache, so a reload doesn't reset it.
   recent = $state.raw<Shown[]>([])
+  private grammarBeforeDay = $state.raw<Shown[]>([])
+  private get grammarHistory(): Shown[] {
+    return [...this.grammarBeforeDay, ...this.recent].slice(-RECENT_MAX)
+  }
   // Decks whose session ended today: the latch between rounds is closed
   // there (queue.nextItem), until a card shows again. Persisted and cleared
   // with the day like `recent`.
@@ -183,6 +191,7 @@ class ReviewSession {
       this.stats = cache.stats ?? zeroStats()
       this.missed = cache.missed ?? []
       this.recent = cache.recent ?? []
+      this.grammarBeforeDay = cache.grammarBeforeDay ?? []
       this.ended = cache.ended ?? []
       this.decks = cache.decks ?? {}
       this.queueDecks = cache.queueDecks ?? []
@@ -529,7 +538,7 @@ class ReviewSession {
     }
     if (rating === 1 && !this.missed.some((m) => m.cardId === item.card.id)) this.missed = [...this.missed, missedOf(item)]
     this.queue = queue
-    this.recent = [...this.recent, { cardId: item.card.id, at: now.getTime() }].slice(-RECENT_MAX)
+    this.recent = [...this.recent, shownCard(item, now)].slice(-RECENT_MAX)
     // Light and frequent; Again distinct without feeling like an error.
     haptic.impact(rating === 1 ? 'rigid' : 'light')
     this.pick()
@@ -609,7 +618,7 @@ class ReviewSession {
 
   // Nothing to show now: when the next round opens, its first card and size.
   upcoming() {
-    return this.current ? null : upcoming(this.queue, new Date(this.now), this.recent, this.closed)
+    return this.current ? null : upcoming(this.queue, new Date(this.now), this.recent, this.closed, this.grammarHistory)
   }
 
   // The session is over for now but cards still wait today (learning steps,
@@ -621,12 +630,12 @@ class ReviewSession {
     const u = this.upcoming()
     if (u) return { n: u.n, at: u.at }
     const n = remaining(this.queue)
-    return n ? { n, at: null } : null
+    return n ? { n, at: null, ...(grammarLimited(this.queue, this.grammarHistory) ? { needsOtherCards: true } : {}) } : null
   }
 
   // The card under the current one: what a rating would bring next.
   get peek(): QueueItem | null {
-    return this.current ? peekNext(this.queue, this.current, new Date(this.now), this.recent, this.closed) : null
+    return this.current ? peekNext(this.queue, this.current, new Date(this.now), this.recent, this.closed, this.grammarHistory) : null
   }
 
   // Keeps "Next round: … in ~N min" current while the summary is open.
@@ -645,7 +654,7 @@ class ReviewSession {
     clearTimeout(this.wake)
     const now = new Date()
     this.now = now.getTime()
-    this.current = nextItem(this.queue, now, this.recent, this.closed)
+    this.current = nextItem(this.queue, now, this.recent, this.closed, this.grammarHistory)
     this.revealed = false
     this.shownAt = now.getTime()
     this.freshExercises()
@@ -656,7 +665,7 @@ class ReviewSession {
     if (!this.current) {
       // Wake up when the next round opens: with the app left open on the
       // summary it simply appears.
-      const u = upcoming(this.queue, now, this.recent, this.closed)
+      const u = upcoming(this.queue, now, this.recent, this.closed, this.grammarHistory)
       if (u) this.wake = setTimeout(() => this.pick(), Math.max(1000, u.at.getTime() - now.getTime() + 500))
     }
   }
@@ -692,6 +701,7 @@ class ReviewSession {
     this.stats = zeroStats()
     this.missed = []
     this.history = []
+    this.grammarBeforeDay = this.grammarHistory
     this.recent = []
     this.ended = []
     this.queue = { ...this.queue, buried: {} }
@@ -736,6 +746,7 @@ class ReviewSession {
         stats: $state.snapshot(this.stats),
         missed: this.missed,
         recent: this.recent,
+        grammarBeforeDay: this.grammarBeforeDay,
         ended: this.ended,
       }
       void kv.set('review', cache)

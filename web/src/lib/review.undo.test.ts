@@ -1,7 +1,7 @@
 // The review session store with its services faked: undo takes back one
 // rating only, the study day turns without a server, a deck's cached queue
 // keeps what was done to it, and the minimum gap survives a reload.
-import { newCardState, type QueueItem, type Word } from '@recall/core'
+import { newCardState, type FactQueueItem, type QueueItem, type Word } from '@recall/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const h = vi.hoisted(() => ({
@@ -174,6 +174,53 @@ describe('the minimum gap across a reload', () => {
     await session.start()
     return session
   }
+
+  const grammar = (id: string): FactQueueItem => ({
+    kind: 'fact', deckName: 'A',
+    card: { id: `cd_${id}`, wordId: null, factId: id, direction: 'forward', suspended: false, schedule: newCardState(new Date('2026-10-01T00:00:00Z')) },
+    fact: { id, deckId: 'A', front: id, back: 'answer', tags: ['Grammar/Tenses'], status: 'active', createdBy: 'user', createdAt: '', updatedAt: '' },
+  })
+
+  it.each([60 * 60_000, 24 * 60 * 60_000])('keeps grammar spaced across an offline reload after %i ms, then unlocks it after nine other ratings', async (pause) => {
+    h.byDeck = { A: [grammar('g1'), grammar('g2'), ...Array.from({ length: 9 }, (_, i) => item(`w${i}`))] }
+    const session = await open('2026-10-21T13:00:00Z')
+    answer(session, 4)
+    expect(session.recent[0]).toMatchObject({ cardId: 'cd_g1', grammar: true })
+    expect(session.current?.card.id).toBe('cd_w0_forward')
+    vi.setSystemTime(new Date(Date.now() + pause))
+    const again = await reload()
+    expect(again.current?.card.id).toBe('cd_w0_forward')
+    for (let i = 0; i < 9; i++) {
+      expect(again.current?.card.id).toBe(`cd_w${i}_forward`)
+      answer(again, 4)
+    }
+    expect(again.current?.card.id).toBe('cd_g2')
+    expect(again.undo()).toBe(true)
+    expect(again.current?.card.id).toBe('cd_w8_forward')
+    vi.advanceTimersByTime(300)
+    expect(again.rate(4)).toBe(true)
+    expect(again.current?.card.id).toBe('cd_g2')
+  })
+
+  it('undoing a grammar rating restores its slot and keeps the next grammar blocked', async () => {
+    h.byDeck = { A: [grammar('g1'), grammar('g2'), item('w')] }
+    const session = await open('2026-10-21T13:00:00Z')
+    answer(session, 4)
+    expect(session.undo()).toBe(true)
+    expect(session.current?.card.id).toBe('cd_g1')
+    expect(session.recent).toEqual([])
+    vi.advanceTimersByTime(300)
+    expect(session.rate(4)).toBe(true)
+    expect(session.current?.card.id).toBe('cd_w_forward')
+    answer(session, 4)
+    expect(session.current).toBeNull()
+    expect(session.comeBack()).toEqual({ n: 1, at: null, needsOtherCards: true })
+    const { comeBackText } = await import('./review.svelte.ts')
+    expect(comeBackText(session.comeBack()!, Date.now())).toBe('1 card left · grammar needs other reviews')
+    const again = await reload()
+    expect(again.current).toBeNull()
+    expect(again.comeBack()).toEqual({ n: 1, at: null, needsOtherCards: true })
+  })
 
   it('keeps a card rated just before the reload resting', async () => {
     h.byDeck = { A: [item('a'), item('b')] }

@@ -1,8 +1,7 @@
 // Two allowed users on one server: neither can see or touch the other's
 // collection through REST or MCP. Someone else's ids behave as unknown ids.
-import type { MessageCreateParamsNonStreaming } from '@anthropic-ai/sdk/resources/beta/messages/messages'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { callTool, initData, listen, makeCtx, send, type TestCtx } from './helpers.ts'
+import { callTool, fakeOpenAI, initData, listen, makeCtx, openaiReply, send, type TestCtx } from './helpers.ts'
 
 const BOT = '123456:TEST-fake-bot-token'
 const A = 111
@@ -36,10 +35,9 @@ describe('data isolation between users', () => {
   let testA: string
 
   beforeAll(async () => {
-    const autofill = {
-      beta: { messages: { create: async (_: MessageCreateParamsNonStreaming) => ({ stop_reason: 'end_turn', model: 'm', usage: { input_tokens: 1, output_tokens: 1 },
-        content: [{ type: 'text', text: JSON.stringify({ draft: { term: 'secret word', pos: 'noun', translations: ['секрет'], ipa: null, examples: [], note: null, cefr: null }, alternatives: [] }) }] }) as never } },
-    }
+    const { client: autofill } = fakeOpenAI(() =>
+      openaiReply({ draft: { term: 'secret word', pos: 'noun', translations: ['секрет'], ipa: null, examples: [], note: null, cefr: null }, alternatives: [] }),
+    )
     ctx = makeCtx({ BOT_TOKEN: BOT, OWNER_TELEGRAM_ID: '4242', ALLOW_USER_IDS: `${A},${B}` }, new Date().toISOString(), autofill)
     const s = await listen(ctx)
     url = s.url

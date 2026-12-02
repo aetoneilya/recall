@@ -149,7 +149,7 @@
     haptic.notify(exCheck.correct ? 'success' : 'error')
   }
 
-  // A written sentence: Claude's verdict, the corrected sentence and why.
+  // A written sentence: ChatGPT's verdict, the corrected sentence and why.
   async function gradeWrite(id: string) {
     const text = exAnswer.trim()
     if (!text) {

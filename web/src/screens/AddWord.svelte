@@ -50,6 +50,8 @@
   let phase = $state<'idle' | 'loading' | 'ready'>('idle')
   let fallback = $state('')
   let alternatives = $state<Draft[]>([])
+  let dictMatches = $state<AutofillResult[]>([])
+  let filledSource = $state<'openai' | 'dictionary' | null>(null)
   let duplicate = $state<Word | null>(null)
   let adding = $state(false)
   let problem = $state('')
@@ -63,20 +65,27 @@
   let seq = 0
   // 503 (not configured) or 429 (daily limit): don't ask again this visit.
   let autofillOff = $state(false)
-  // No Claude on this server (/api/me.grading is the same key): the lead line doesn't promise autofill.
-  const noClaude = $derived(autofillOff || status.me?.grading === false)
+  // No OpenAI key on this server (/api/me.grading is the same key): the lead line doesn't promise AI autofill.
+  const noAi = $derived(autofillOff || status.me?.grading === false)
+  const hasDict = $derived(status.me?.dictionary !== false)
   let edited = false
   // Enter came before the draft: add it the moment it arrives.
   let addWhenFilled = $state(false)
   let timer: ReturnType<typeof setTimeout> | undefined
+  let dictTimer: ReturnType<typeof setTimeout> | undefined
+  let dictAbort: AbortController | undefined
+  let lastDictFor = { q: '', entries: [] as AutofillResult[] }
 
   const key = (t: string, c: string) => `${t.replace(/\s+/g, ' ').trim().toLowerCase()}|${c.replace(/\s+/g, ' ').trim()}`
+  const isCyrillic = (s: string) => /[а-яё]/i.test(s)
 
   onMount(() => {
     termEl?.focus()
     void words.ensure()
     return () => {
       clearTimeout(timer)
+      clearTimeout(dictTimer)
+      dictAbort?.abort()
       setUnsaved('add', false)
     }
   })
@@ -84,16 +93,20 @@
   // A typed word not added yet: Telegram asks before closing, updates wait.
   $effect(() => setUnsaved('add', !!term.trim()))
 
-  // Autofill once typing pauses for 600 ms.
+  // Instant dictionary lookup (~120 ms), then ChatGPT autofill at 600 ms when needed.
   $effect(() => {
     const t = term
     const c = context
     untrack(() => {
       clearTimeout(timer)
+      clearTimeout(dictTimer)
+      dictAbort?.abort()
       if (!t.trim()) {
         phase = 'idle'
         duplicate = null
         alternatives = []
+        dictMatches = []
+        filledSource = null
         problem = ''
         filledFor = ''
         if (!edited) form = emptyForm('', form.tags)
@@ -102,21 +115,81 @@
       if (key(t, c) === filledFor) return
       // Still typing: an earlier Enter was for a different word.
       addWhenFilled = false
-      timer = setTimeout(() => void fill(t, c), 600)
+      if (!c.trim() && status.online && hasDict && t.trim().length >= 2) {
+        dictTimer = setTimeout(() => void lookupDict(t), 120)
+      } else {
+        dictMatches = []
+      }
+      if (!isCyrillic(t)) {
+        timer = setTimeout(() => void fill(t, c), 600)
+      }
     })
   })
 
-  async function fill(t: string, c: string, viaEnter = false) {
+  async function lookupDict(t: string) {
+    const q = t.trim()
+    if (!q) return
+    const ctrl = new AbortController()
+    dictAbort = ctrl
+    try {
+      const res = await api.dictionary(q, deckId, 6, ctrl.signal)
+      if (ctrl.signal.aborted || term !== t || context.trim()) return
+      lastDictFor = { q: key(t, ''), entries: res.entries }
+      if (!res.available || !res.entries.length) {
+        dictMatches = []
+        return
+      }
+      if (isCyrillic(q)) {
+        dictMatches = res.entries
+        return
+      }
+      const first = res.entries[0]!
+      if (normalizeTerm(first.draft.term) === normalizeTerm(q)) {
+        clearTimeout(timer)
+        apply(first, '', false, false)
+        dictMatches = res.entries.slice(1, 5)
+      } else {
+        dictMatches = res.entries.slice(0, 5)
+      }
+    } catch {
+      // Ignore aborted or offline dictionary lookups; regular fill/manual handles it.
+    }
+  }
+
+  function pickDictMatch(entry: AutofillResult) {
+    clearTimeout(timer)
+    dictMatches = []
+    apply(entry, context, false, true)
+    haptic.select()
+  }
+
+  function askAi() {
+    if (!term.trim() || noAi) return
+    void fill(term, context, false, true)
+  }
+
+  async function fill(t: string, c: string, viaEnter = false, forceAi = false) {
     clearTimeout(timer)
     const k = key(t, c)
     const my = ++seq
     if (viaEnter) addWhenFilled = true
-    if (autofillOff || !status.online) {
+    if (!forceAi && !c.trim() && lastDictFor.q === key(t, '') && lastDictFor.entries.length) {
+      const first = lastDictFor.entries[0]!
+      const qNorm = normalizeTerm(t)
+      const hitNorm = normalizeTerm(first.draft.term)
+      // Exact or inflected lemma ("went" → "to go", "frowned" → "to frown"), or Russian Enter pick.
+      if (isCyrillic(t) || hitNorm === qNorm || !hitNorm.startsWith(qNorm)) {
+        dictMatches = []
+        apply(first, c, viaEnter, true)
+        return
+      }
+    }
+    if ((autofillOff && (forceAi || !hasDict)) || !status.online) {
       if (!status.online) fallback = "You're offline — fill it in by hand; it'll be added when you're back online."
       manual(t, c, viaEnter)
       return
     }
-    let r = cache.get(k)
+    let r = forceAi ? undefined : cache.get(k)
     if (!r) {
       phase = 'loading'
       try {
@@ -130,7 +203,8 @@
       }
     }
     if (my !== seq || key(term, context) !== k) return
-    apply(r, c, viaEnter)
+    dictMatches = []
+    apply(r, c, viaEnter, true)
   }
 
   function failureText(e: unknown): string {
@@ -144,21 +218,24 @@
         autofillOff = true
         return 'Daily autofill limit reached — fill it in by hand.'
       }
-      if (e.status === 422) return "Claude couldn't fill this one in — fill it in by hand."
+      if (e.status === 422) return "ChatGPT couldn't fill this one in — fill it in by hand."
     }
     return 'Autofill failed — fill it in by hand.'
   }
 
-  function apply(r: AutofillResult, c: string, viaEnter: boolean) {
-    // Show the base form ("frown" → "to frown") without asking again for it.
-    filledFor = key(r.draft.term, c)
-    cache.set(filledFor, r)
-    if (r.draft.term !== term.trim()) term = r.draft.term
+  function apply(r: AutofillResult, c: string, viaEnter: boolean, rewriteTerm = true) {
+    // Show the base form ("frown" → "to frown") without asking again for it;
+    // while typing, `rewriteTerm = false` keeps the cursor steady in the input.
+    const shownTerm = rewriteTerm ? r.draft.term : term.trim()
+    filledFor = key(shownTerm, c)
+    filledSource = r.source ?? 'openai'
+    cache.set(key(r.draft.term, c), r)
+    if (rewriteTerm && r.draft.term !== term.trim()) term = r.draft.term
     const f = formFrom(r.draft)
     form = { ...f, tags: form.tags, examples: withContext(f.examples, c) }
     alternatives = r.alternatives
     duplicate = r.duplicate
-    fallback = autofillOff ? fallback : ''
+    fallback = autofillOff && filledSource !== 'dictionary' ? fallback : ''
     phase = 'ready'
     edited = false
     problem = ''
@@ -178,6 +255,7 @@
     viaEnter ||= addWhenFilled
     addWhenFilled = false
     filledFor = key(t, c)
+    filledSource = null
     if (!edited) form = { ...emptyForm(t.trim(), form.tags), examples: withContext([], c) }
     else form.pos = form.translations.length ? form.pos : guessPos(t)
     duplicate = null
@@ -224,7 +302,10 @@
 
   async function add() {
     if (phase === 'loading') return
-    const input = { ...formToInput({ ...form, term }), ...(deckId ? { deckId } : {}) }
+    // If filled instantaneously from the dictionary without rewriting the input
+    // ("frown" for verb "to frown"), preserve the canonical form.term.
+    const effectiveTerm = form.term && normalizeTerm(form.term) === normalizeTerm(term) ? form.term : term
+    const input = { ...formToInput({ ...form, term: effectiveTerm }), ...(deckId ? { deckId } : {}) }
     const c = cleanWord(input)
     if ('error' in c) {
       problem = c.error === 'at least one translation is required' ? 'Add at least one translation.' : c.error === 'term is empty' ? 'Type the word first.' : c.error
@@ -342,6 +423,8 @@
 
   function reset() {
     clearTimeout(timer)
+    clearTimeout(dictTimer)
+    dictAbort?.abort()
     seq++
     term = ''
     context = ''
@@ -349,6 +432,8 @@
     form = emptyForm('', readTags())
     phase = 'idle'
     alternatives = []
+    dictMatches = []
+    filledSource = null
     duplicate = null
     problem = ''
     edited = false
@@ -383,7 +468,7 @@
         maxlength="200"
         onkeydown={onTermKey}
         class="term"
-        placeholder="English word or phrase"
+        placeholder={hasDict ? 'English word or Russian translation' : 'English word or phrase'}
         lang="en"
         autocomplete="off"
         autocapitalize="off"
@@ -403,6 +488,19 @@
       <textarea id="add-context" class="context" bind:value={context} onkeydown={onContextKey} enterkeyhint="go" rows="2" lang="en" placeholder="The sentence where you met it — picks the right sense and becomes the first example"></textarea>
     {:else}
       <button class="link" onclick={openContext}><Icon name="plus" size={15} stroke={2.2} /> Sentence where you met it</button>
+    {/if}
+
+    {#if dictMatches.length}
+      <div class="alts dict-picks" role="group" aria-label="Dictionary matches">
+        <span class="alts-label">Dictionary</span>
+        {#each dictMatches as m (m.draft.term + ':' + m.draft.pos)}
+          <button class="alt" onclick={() => pickDictMatch(m)}>
+            <b>{m.draft.term}</b>
+            {#if posLabel(m.draft.pos)}<span class="pos">{posLabel(m.draft.pos)}</span>{/if}
+            <span class="muted">{m.draft.translations[0] ?? ''}</span>
+          </button>
+        {/each}
+      </div>
     {/if}
 
     {#if existing}
@@ -430,22 +528,29 @@
         <span class="skel" style="width: 55%"></span>
       </div>
     {:else if phase === 'ready'}
-      {#if alternatives.length}
+      {#if alternatives.length || (filledSource === 'dictionary' && !noAi)}
         <div class="alts" role="group" aria-label="Other senses">
-          <span class="alts-label">Other senses</span>
-          {#each alternatives as a, i (i)}
-            <button class="alt" onclick={() => pickAlternative(a)}>{altLabel(a)}</button>
-          {/each}
+          {#if alternatives.length}
+            <span class="alts-label">Other senses</span>
+            {#each alternatives as a, i (i)}
+              <button class="alt" onclick={() => pickAlternative(a)}>{altLabel(a)}</button>
+            {/each}
+          {/if}
+          {#if filledSource === 'dictionary' && !noAi}
+            <button class="alt ask-ai" onclick={askAi}><Icon name="sparkle" size={14} stroke={2} /> Ask ChatGPT</button>
+          {/if}
         </div>
       {/if}
       <div class="draft">
         <WordFields bind:form bind:translationInput tags={((session.decks[deckId ?? session.deckId] as Partial<DeckWithCounts> | undefined)?.tags ?? []).map((t) => t.tag)} showTerm={false} onsubmit={() => void submit()} onedit={() => (edited = true)} />
       </div>
     {:else}
-      {#if noClaude}
+      {#if noAi && hasDict}
+        <p class="lead">Type an English word (or a Russian translation): the built-in dictionary fills in translations, pronunciation and an example at once.</p>
+      {:else if noAi}
         <p class="lead">Type a word, then its translation and an example. Enter adds it, and the next one can follow straight away.</p>
       {:else}
-        <p class="lead"><Icon name="sparkle" size={16} /> Type a word: Claude fills in translations, pronunciation and examples. Enter adds it, and the next one can follow straight away.</p>
+        <p class="lead"><Icon name="sparkle" size={16} /> Type an English word (or a Russian translation): common words fill at once from the dictionary, and ChatGPT handles anything else.</p>
       {/if}
       {#if added.length}
         <div class="section-label">Just added</div>
@@ -604,6 +709,20 @@
   }
   .alt:active {
     transform: scale(0.96);
+  }
+  .dict-picks .alt {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .ask-ai {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: none;
+    font-weight: 500;
   }
   .dup {
     margin-top: 12px;

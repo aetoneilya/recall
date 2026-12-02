@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { posLabel, tagMatches, type CardType, type Direction } from '@recall/core'
+  import { dedupeKey, posLabel, tagMatches, type CardType, type Direction } from '@recall/core'
   import Sheet from '../components/Sheet.svelte'
   import TagTree from '../components/TagTree.svelte'
   import { tagLabel } from '../lib/tagTree.ts'
@@ -7,13 +7,17 @@
   import { openAdd } from '../lib/add.ts'
   import DeckSwitcher from '../components/DeckSwitcher.svelte'
   import Icon from '../components/Icon.svelte'
-  import { status } from '../lib/app.svelte.ts'
+  import { api, status } from '../lib/app.svelte.ts'
+  import { hasDeckLanguages } from '../lib/decks.ts'
   import { facts } from '../lib/facts.svelte.ts'
   import { deckContents, deckTotal, libraryFacets, libraryRows, type LibrarySort } from '../lib/library.ts'
   import { renderInline } from '../lib/markdown.ts'
   import { session } from '../lib/review.svelte.ts'
   import { TYPE_NAMES } from '../lib/reviewFilter.ts'
   import { navigate } from '../lib/router.svelte.ts'
+  import { haptic } from '../lib/telegram.ts'
+  import { errorText, showToast } from '../lib/toast.svelte.ts'
+  import type { AutofillResult, WordItem } from '../lib/types.ts'
   import { dirState, type DirState } from '../lib/wordFilter.ts'
   import { POS_NAMES } from '../lib/wordForm.ts'
   import { wordsView } from '../lib/wordsView.svelte.ts'
@@ -28,6 +32,10 @@
     void words.ensure()
     void facts.ensure()
     requestAnimationFrame(() => wordsView.scroller?.scrollTo({ top: wordsView.scrollTop }))
+    return () => {
+      clearTimeout(dictTimer)
+      dictAbort?.abort()
+    }
   })
   // Offline adds that just synced, approvals elsewhere.
   $effect(() => {
@@ -121,6 +129,84 @@
   const from = encodeURIComponent('/words')
   const openWord = (id: string) => navigate(`/word/${id}?from=${from}`)
   const openFact = (id: string) => navigate(`/fact/${id}?from=${from}`)
+
+  // Instant reference dictionary lookup in a language deck when searching.
+  let rawDictEntries = $state<AutofillResult[]>([])
+  let addingDictKey = $state<string | null>(null)
+  let dictTimer: ReturnType<typeof setTimeout> | undefined
+  let dictAbort: AbortController | undefined
+
+  const canSearchDict = $derived(
+    !!deck && hasDeckLanguages(deck) && status.online && status.me?.dictionary !== false &&
+    f.q.trim().length >= 2 && (!f.type || f.type === 'word') && !f.tags.length && !f.state && !f.status,
+  )
+
+  $effect(() => {
+    const q = f.q.trim()
+    const dId = deckId
+    const ok = canSearchDict
+    clearTimeout(dictTimer)
+    dictAbort?.abort()
+    if (!ok) {
+      rawDictEntries = []
+      return
+    }
+    dictTimer = setTimeout(() => {
+      const ctrl = new AbortController()
+      dictAbort = ctrl
+      void api.dictionary(q, dId, 6, ctrl.signal).then(
+        (res) => {
+          if (!ctrl.signal.aborted) rawDictEntries = res.available ? res.entries : []
+        },
+        () => {
+          if (!ctrl.signal.aborted) rawDictEntries = []
+        },
+      )
+    }, 140)
+  })
+
+  const existingKeys = $derived(
+    new Set((words.all ?? []).filter((w) => w.deckId === deckId).map((w) => dedupeKey(w.term, w.pos))),
+  )
+  const dictEntries = $derived(
+    rawDictEntries.filter((e) => !e.duplicate && !existingKeys.has(dedupeKey(e.draft.term, e.draft.pos))),
+  )
+
+  async function addDictEntry(entry: AutofillResult) {
+    const d = entry.draft
+    const k = dedupeKey(d.term, d.pos)
+    if (addingDictKey) return
+    addingDictKey = k
+    try {
+      const w: WordItem = await api.createWord({
+        ...(deckId ? { deckId } : {}),
+        term: d.term,
+        pos: d.pos,
+        translations: d.translations,
+        ipa: d.ipa,
+        examples: d.examples,
+        note: d.note,
+        cefr: d.cefr,
+      })
+      words.upsert(w)
+      session.markStale()
+      haptic.notify('success')
+      showToast(`Added “${w.term}”`, {
+        action: {
+          label: 'Undo',
+          run: () =>
+            void api.deleteWord(w.id).then(
+              () => (words.remove(w.id), session.markStale()),
+              (err) => showToast(`Not removed: ${errorText(err)}`),
+            ),
+        },
+      })
+    } catch (err) {
+      showToast(`Not added: ${errorText(err)}`)
+    } finally {
+      addingDictKey = null
+    }
+  }
 </script>
 
 <div class="words-screen">
@@ -133,7 +219,7 @@
 
     <div class="search">
       <Icon name="search" size={18} />
-      <input type="search" bind:value={f.q} placeholder="Search cards" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search" />
+      <input type="search" bind:value={f.q} placeholder={deck && hasDeckLanguages(deck) && status.me?.dictionary !== false ? 'Search cards or dictionary' : 'Search cards'} autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search" />
     </div>
 
     {#if presentTypes.length > 1}
@@ -210,7 +296,7 @@
           {/each}
         </div>
       {/if}
-    {:else if !rows.length}
+    {:else if !rows.length && !dictEntries.length}
       <div class="empty">
         <Icon name={f.q ? 'search' : 'words'} size={40} stroke={1.4} />
         {#if f.q || filtered}
@@ -222,46 +308,71 @@
         <button class="btn primary" onclick={() => openAdd(deck, '/words', f.q.trim() ? { term: f.q.trim() } : {})}><Icon name="plus" size={18} /> {f.q.trim() ? `Add “${f.q.trim()}”` : 'Add a card'}</button>
       </div>
     {:else}
-      <div class="group">
-        {#each rows.slice(0, shown) as r (r.id)}
-          {#if r.kind === 'word'}
-            {@const w = r.item}
-            <button class="row word" onclick={() => openWord(w.id)}>
-              <span class="main">
+      {#if rows.length}
+        <div class="group">
+          {#each rows.slice(0, shown) as r (r.id)}
+            {#if r.kind === 'word'}
+              {@const w = r.item}
+              <button class="row word" onclick={() => openWord(w.id)}>
+                <span class="main">
+                  <span class="line1">
+                    <span class="term" lang="en">{w.term}</span>
+                    {#if posLabel(w.pos)}<span class="pos">{posLabel(w.pos)}</span>{/if}
+                    {#if w.status === 'rejected'}<span class="chip status rejected">dropped</span>{/if}
+                  </span>
+                  <span class="tr" lang="ru">{w.translations.join(', ')}</span>
+                </span>
+                <span class="dots" aria-label={dirs.map((d) => `${dirName[d]} ${STATE_NAMES[dirState(w.cards[d]) ?? 'new']}`).join(', ')}>
+                  {#each dirs as d (d)}
+                    {@const s = dirState(w.cards[d])}
+                    <i class="dot {s ?? 'none'}" title="{dirName[d]}: {s ? STATE_NAMES[s] : '—'}"></i>
+                  {/each}
+                </span>
+              </button>
+            {:else}
+              {@const x = r.item}
+              {@const s = dirState(x.card)}
+              <button class="row fact" onclick={() => openFact(x.id)}>
+                <span class="main">
+                  <!-- renderInline escapes before adding its own tags. -->
+                  <span class="q">{@html renderInline(x.front)}</span>
+                  <span class="sub">
+                    {#if r.kind === 'rule'}<span class="kind">Grammar · {x.exercises?.active ?? 0} exercises</span>{/if}
+                    <span class="state {s ?? 'none'}">{s ? STATE_NAMES[s] : 'No card'}</span>
+                    {#if x.status === 'rejected'}<span class="chip status rejected">dropped</span>{/if}
+                    {#each x.tags as t (t)}{@const l = tagLabel(t)}<span class="tag">{#if l.parent}<i>{`${l.parent} › `}</i>{/if}{l.leaf}</span>{/each}
+                  </span>
+                </span>
+                <i class="dot {s ?? 'none'}" aria-hidden="true"></i>
+              </button>
+            {/if}
+          {/each}
+        </div>
+        {#if rows.length > shown}<div class="sentinel" use:more></div>{/if}
+      {/if}
+
+      {#if dictEntries.length}
+        <div class="section-label dict-label">{rows.length ? 'Dictionary' : `Not in ${deck?.name ?? 'your deck'} yet · Dictionary`}</div>
+        <div class="group">
+          {#each dictEntries as entry (entry.draft.term + ':' + entry.draft.pos)}
+            {@const d = entry.draft}
+            {@const k = dedupeKey(d.term, d.pos)}
+            <div class="row word dict-row">
+              <button class="dict-open" onclick={() => openAdd(deck, '/words', { term: d.term })}>
                 <span class="line1">
-                  <span class="term" lang="en">{w.term}</span>
-                  {#if posLabel(w.pos)}<span class="pos">{posLabel(w.pos)}</span>{/if}
-                  {#if w.status === 'rejected'}<span class="chip status rejected">dropped</span>{/if}
+                  <span class="term" lang="en">{d.term}</span>
+                  {#if d.ipa}<span class="ipa">/{d.ipa}/</span>{/if}
+                  {#if posLabel(d.pos)}<span class="pos">{posLabel(d.pos)}</span>{/if}
+                  {#if d.cefr}<span class="dict-cefr">{d.cefr}</span>{/if}
                 </span>
-                <span class="tr" lang="ru">{w.translations.join(', ')}</span>
-              </span>
-              <span class="dots" aria-label={dirs.map((d) => `${dirName[d]} ${STATE_NAMES[dirState(w.cards[d]) ?? 'new']}`).join(', ')}>
-                {#each dirs as d (d)}
-                  {@const s = dirState(w.cards[d])}
-                  <i class="dot {s ?? 'none'}" title="{dirName[d]}: {s ? STATE_NAMES[s] : '—'}"></i>
-                {/each}
-              </span>
-            </button>
-          {:else}
-            {@const x = r.item}
-            {@const s = dirState(x.card)}
-            <button class="row fact" onclick={() => openFact(x.id)}>
-              <span class="main">
-                <!-- renderInline escapes before adding its own tags. -->
-                <span class="q">{@html renderInline(x.front)}</span>
-                <span class="sub">
-                  {#if r.kind === 'rule'}<span class="kind">Grammar · {x.exercises?.active ?? 0} exercises</span>{/if}
-                  <span class="state {s ?? 'none'}">{s ? STATE_NAMES[s] : 'No card'}</span>
-                  {#if x.status === 'rejected'}<span class="chip status rejected">dropped</span>{/if}
-                  {#each x.tags as t (t)}{@const l = tagLabel(t)}<span class="tag">{#if l.parent}<i>{`${l.parent} › `}</i>{/if}{l.leaf}</span>{/each}
-                </span>
-              </span>
-              <i class="dot {s ?? 'none'}" aria-hidden="true"></i>
-            </button>
-          {/if}
-        {/each}
-      </div>
-      {#if rows.length > shown}<div class="sentinel" use:more></div>{/if}
+                <span class="tr" lang="ru">{d.translations.join(', ')}</span>
+                {#if d.examples[0]}<span class="dict-ex" lang="en">{d.examples[0].text}</span>{/if}
+              </button>
+              <button class="dict-add" disabled={addingDictKey === k} onclick={() => void addDictEntry(entry)}>Add</button>
+            </div>
+          {/each}
+        </div>
+      {/if}
     {/if}
   </div>
 
@@ -616,5 +727,59 @@
   }
   .sheet-actions .grow {
     flex: 1;
+  }
+  .dict-label {
+    margin-top: 16px;
+  }
+  .dict-row {
+    align-items: center;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  .dict-open {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: left;
+  }
+  .ipa {
+    flex: none;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+  .dict-cefr {
+    flex: none;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--faint);
+  }
+  .dict-ex {
+    font-size: 13.5px;
+    color: var(--faint);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dict-add {
+    position: relative;
+    flex: none;
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: 17px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-soft);
+    transition: transform var(--t-press) var(--ease-out);
+  }
+  .dict-add::after {
+    content: '';
+    position: absolute;
+    inset: -6px -4px;
+  }
+  .dict-add:active {
+    transform: scale(0.95);
   }
 </style>

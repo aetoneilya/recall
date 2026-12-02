@@ -1,4 +1,4 @@
-// Keeps exercise pools stocked with Claude (only with ANTHROPIC_API_KEY): a
+// Keeps exercise pools stocked via OpenAI (only with OPENAI_API_KEY / OPENAI_TOKEN): a
 // rule whose pool has fewer than TOPUP_BELOW active, never-shown items gets
 // TOPUP_COUNT new ones — at most one attempt per rule per day, each call on
 // the user's autofill budget (autofill.structuredCall). One structured call
@@ -144,7 +144,7 @@ export async function exerciseTopupTick(ctx: AppContext) {
   }
 }
 
-// Hourly, first ten minutes after start; off without ANTHROPIC_API_KEY.
+// Hourly, first ten minutes after start; off without OPENAI_API_KEY / OPENAI_TOKEN.
 export function startExerciseTopups(ctx: AppContext): () => void {
   if (!autofillClient(ctx)) return () => {}
   const run = () => exerciseTopupTick(ctx).catch((e) => console.error('exercises top-up:', e))

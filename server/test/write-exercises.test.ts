@@ -1,14 +1,14 @@
-// Write items: the learner writes their own sentence for a rule, Claude
+// Write items: the learner writes their own sentence for a rule, OpenAI
 // grades it. Storage, picking (at most one per review, only where grading
 // works), the grade route and /api/me's `grading`. Rules here are invented.
-import Anthropic from '@anthropic-ai/sdk'
 import { describe, expect, it } from 'vitest'
+import { AutofillTimeoutError, DEFAULT_OPENAI_MODEL } from '../src/autofill.ts'
 import { addExercises, listExercises, pickExercises, pickForReview, updateExercise, type ExerciseRow } from '../src/exercises.ts'
 import { createFact, factItem } from '../src/facts.ts'
 import { GRADE_SCHEMA, gradeWrite } from '../src/grade.ts'
 import { createDeck } from '../src/repo.ts'
 import { buildQueue, reviewOptions } from '../src/study.ts'
-import { claudeMessage, fakeClaude, listen, makeCtx, send, TZ, type TestCtx } from './helpers.ts'
+import { fakeOpenAI, listen, makeCtx, openaiReply, send, TZ, type TestCtx } from './helpers.ts'
 
 const choose = (n: number) => ({ type: 'choose' as const, text: `Item ${n} ___ here.`, options: ['is', 'are'], answer: 'is', explain: null })
 const write = (n: number, rubric: string | null = 'Uses the rule.') => ({ type: 'write' as const, prompt: `Напиши тестовое предложение номер ${n}.`, rubric })
@@ -75,64 +75,72 @@ describe('write items', () => {
 describe('grading', () => {
   const grade = { grammatical: true, usesRule: true, corrected: 'There is a cat.', explain: 'Всё верно.', score: 2 }
 
-  it('asks Claude with the rule, task, rubric and sentence, and returns the verdict without storing it', async () => {
-    const { client, calls } = fakeClaude(() => claudeMessage(grade))
+  it('asks OpenAI with the rule, task, rubric and sentence, and returns the verdict without storing it', async () => {
+    const { client, calls } = fakeOpenAI(() => openaiReply(grade))
     const ctx = makeCtx({}, undefined, client)
     const { ids } = rule(ctx, [choose(1), choose(2), choose(3), write(1)])
     const r = await gradeWrite(ctx, ctx.user, ids[3]!, '  There  is a cat. ')
     expect(r).toEqual({ correct: true, corrected: 'There is a cat.', explain: 'Всё верно.', score: 2 })
     const body = calls[0]!
-    expect(body).toMatchObject({ model: 'claude-opus-5-5', output_config: { effort: 'low', format: { type: 'json_schema', schema: GRADE_SCHEMA } } })
-    expect(body.messages[0]!.content).toBe([
-      'Rule: Invented rule', '', 'Use **is** with one thing.', '', 'Task: Напиши тестовое предложение номер 1.', 'Rubric: Uses the rule.', '', "Learner's sentence: There is a cat.",
-    ].join('\n'))
-    expect(body.system).toMatch(/Russian/)
+    expect(body).toMatchObject({
+      model: DEFAULT_OPENAI_MODEL,
+      reasoning: { effort: 'low' },
+      store: false,
+      text: { format: { type: 'json_schema', name: 'grade', strict: true, schema: GRADE_SCHEMA } },
+    })
+    expect(body.input[0]!.content).toEqual([{
+      type: 'input_text',
+      text: [
+        'Rule: Invented rule', '', 'Use **is** with one thing.', '', 'Task: Напиши тестовое предложение номер 1.', 'Rubric: Uses the rule.', '', "Learner's sentence: There is a cat.",
+      ].join('\n'),
+    }])
+    expect(body.instructions).toMatch(/Russian/)
     // The same autofill budget.
     expect(ctx.db.prepare('SELECT calls FROM autofill_usage').get()).toEqual({ calls: 1 })
     expect(ctx.db.prepare('SELECT shown_count FROM fact_exercises WHERE id = ?').get(ids[3]!)).toEqual({ shown_count: 0 })
 
     calls.length = 0
-    const { client: c2 } = fakeClaude(() => claudeMessage({ ...grade, corrected: '', score: 1, explain: 'Нужен артикль.' }))
+    const { client: c2 } = fakeOpenAI(() => openaiReply({ ...grade, corrected: '', score: 1, explain: 'Нужен артикль.' }))
     ctx.autofill = c2
     expect(await gradeWrite(ctx, ctx.user, ids[3]!, 'There is cat.')).toEqual({ correct: false, corrected: 'There is cat.', explain: 'Нужен артикль.', score: 1 })
   })
 
   it('refuses other items and bad text, and maps API trouble like autofill', async () => {
-    let next = () => claudeMessage(grade)
-    const { client } = fakeClaude(() => next())
+    let next = () => openaiReply(grade)
+    const { client } = fakeOpenAI(() => next())
     const ctx = makeCtx({ AUTOFILL_DAILY_LIMIT: '4' }, undefined, client)
     const { ids } = rule(ctx, [choose(1), choose(2), choose(3), write(1)])
     await expect(gradeWrite(ctx, ctx.user, ids[0]!, 'x')).rejects.toMatchObject({ status: 400, message: 'only write items are graded' })
     await expect(gradeWrite(ctx, ctx.user, 'ex_nope', 'x')).rejects.toMatchObject({ status: 404 })
     await expect(gradeWrite(ctx, ctx.user, ids[3]!, '   ')).rejects.toMatchObject({ status: 400 })
     await expect(gradeWrite(ctx, ctx.user, ids[3]!, 'x'.repeat(501))).rejects.toMatchObject({ status: 400 })
-    next = () => claudeMessage({ ...grade, score: 5 })
+    next = () => openaiReply({ ...grade, score: 5 })
     await expect(gradeWrite(ctx, ctx.user, ids[3]!, 'x')).rejects.toMatchObject({ status: 502 })
-    next = () => claudeMessage('', { stop_reason: 'refusal' })
+    next = () => openaiReply('', { output: [{ type: 'message', content: [{ type: 'refusal', refusal: 'safety' }] }] })
     await expect(gradeWrite(ctx, ctx.user, ids[3]!, 'x')).rejects.toMatchObject({ status: 422, message: /grade/ })
     next = () => {
-      throw new Anthropic.APIConnectionTimeoutError()
+      throw new AutofillTimeoutError()
     }
     await expect(gradeWrite(ctx, ctx.user, ids[3]!, 'x')).rejects.toMatchObject({ status: 504 })
-    next = () => claudeMessage(grade)
+    next = () => openaiReply(grade)
     await expect(gradeWrite(ctx, ctx.user, ids[3]!, 'x')).resolves.toMatchObject({ score: 2 })
     await expect(gradeWrite(ctx, ctx.user, ids[3]!, 'x')).rejects.toMatchObject({ status: 429, body: { limit: 4 } })
   })
 
   it('is a route; /api/me says whether it works here', async () => {
-    const { client } = fakeClaude(() => claudeMessage(grade))
-    for (const claude of [client, null]) {
-      const ctx = makeCtx({ DEV: '1', OWNER_TELEGRAM_ID: '1001' }, undefined, claude)
+    const { client } = fakeOpenAI(() => openaiReply(grade))
+    for (const grader of [client, null]) {
+      const ctx = makeCtx({ DEV: '1', OWNER_TELEGRAM_ID: '1001' }, undefined, grader)
       const s = await listen(ctx)
       try {
         const me = (await (await fetch(`${s.url}/api/me`)).json()) as { grading: boolean }
-        expect(me.grading).toBe(!!claude)
+        expect(me.grading).toBe(!!grader)
         await fetch(`${s.url}/api/decks`)
         const f = (await (await send(`${s.url}/api/facts`, 'POST', { deckId: 'en', front: 'Invented rule', back: 'Text' })).json()) as { fact: { id: string } }
         const added = (await (await send(`${s.url}/api/facts/${f.fact.id}/exercises`, 'POST', { items: [write(1)] })).json()) as { created: { id: string }[]; exercises: { rubric: string }[] }
         expect(added.exercises[0]!.rubric).toBe('Uses the rule.')
         const r = await send(`${s.url}/api/exercises/${added.created[0]!.id}/grade`, 'POST', { text: 'There is a cat.' })
-        if (claude) expect([r.status, await r.json()]).toEqual([200, { correct: true, corrected: 'There is a cat.', explain: 'Всё верно.', score: 2 }])
+        if (grader) expect([r.status, await r.json()]).toEqual([200, { correct: true, corrected: 'There is a cat.', explain: 'Всё верно.', score: 2 }])
         else expect([r.status, await r.json()]).toEqual([503, { error: 'autofill is not configured' }])
         expect((await send(`${s.url}/api/exercises/${added.created[0]!.id}/grade`, 'POST', { text: '' })).status).toBe(400)
       } finally {

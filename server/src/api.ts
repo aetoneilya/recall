@@ -4,7 +4,7 @@ import {
 import { Router, type Request, type Response } from 'express'
 import { z } from 'zod'
 import { checkPassword, clearedCookie, createSession, deleteSession, LoginLimiter, readCookie, requireUser, SESSION_COOKIE, sessionCookie } from './auth.ts'
-import { autofill } from './autofill.ts'
+import { autofill, dictionarySearch } from './autofill.ts'
 import { isTime, isTimeZone } from './config.ts'
 import type { AppContext } from './context.ts'
 import { dashboard } from './dashboard.ts'
@@ -204,8 +204,9 @@ export function apiRouter(ctx: AppContext, limiter: LoginLimiter, nonceLimiter =
       weeklyReportTime: u.weeklyReportTime,
       botUsername: ctx.telegram.botUsername,
       fsrs: fsrsInfo(ctx, u),
-      // Write items can be graded here (Claude is configured); else the app skips them.
+      // Write items can be graded here (OpenAI is configured); else the app skips them.
       grading: gradingAvailable(ctx),
+      dictionary: !!lexiconOf(ctx).dictionary(),
       // false: a new account, the app shows the first-run wizard (then the gesture coach once).
       onboarded: u.onboarded,
       coachSeen: u.coachSeen,
@@ -490,7 +491,7 @@ export function apiRouter(ctx: AppContext, limiter: LoginLimiter, nonceLimiter =
     res.json({ exercise: updateExercise(db, uid(req), req.params.id as string, parse(ExercisePatchBody, req.body)) })
   })
 
-  // Claude's verdict on a sentence written for a write item; nothing is stored.
+  // ChatGPT's verdict on a sentence written for a write item; nothing is stored.
   r.post('/exercises/:id/grade', async (req, res) => {
     const { text } = parse(GradeBody, req.body)
     res.json(await gradeWrite(ctx, user(req), req.params.id as string, text))
@@ -535,6 +536,12 @@ export function apiRouter(ctx: AppContext, limiter: LoginLimiter, nonceLimiter =
       limit: qint(q.limit, 50),
       offset: qint(q.offset, 0),
     }, ctx.now()))
+  })
+
+  r.get('/dictionary', (req, res) => {
+    const q = (qstr(req.query.q) ?? '').slice(0, 200)
+    const deck = deckFor(req, qstr(req.query.deck))
+    res.json(dictionarySearch(ctx, user(req), deck, q, qint(req.query.limit, 8)))
   })
 
   r.post('/words/autofill', async (req, res) => {

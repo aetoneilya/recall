@@ -773,12 +773,79 @@ function searchWords(url: URL, now: Date) {
 
 // --- autofill --------------------------------------------------------------
 
+function dictionaryLookup(deck: MockDeck, rawQuery: string, limit = 8) {
+  if (deck.targetLang !== 'en' || deck.nativeLang !== 'ru') return { available: false, entries: [] }
+  const q = rawQuery.replace(/\s+/g, ' ').trim()
+  if (!q) return { available: true, entries: [] }
+  const pool = new Map<string, { senses: Draft[]; freqRank: number | null }>()
+  for (const [k, v] of Object.entries(autofillDictionary)) {
+    pool.set(k, { senses: v.senses.map(({ keys: _k, ...s }) => structuredClone(s)), freqRank: v.freqRank })
+  }
+  for (const w of seedWords) {
+    const k = normalizeTerm(w.term)
+    const s: Draft = { term: w.term, pos: w.pos, translations: [...w.translations], ipa: w.ipa, examples: w.examples.map((e) => ({ ...e })), note: w.note ?? null, cefr: w.cefr }
+    const g = pool.get(k)
+    if (!g) pool.set(k, { senses: [s], freqRank: w.freqRank })
+    else if (!g.senses.some((x) => x.pos === s.pos)) g.senses.push(s)
+  }
+  for (const p of starterPacks) {
+    for (const w of p.items) {
+      const k = normalizeTerm(w.term)
+      const s: Draft = { term: w.term, pos: w.pos, translations: [...w.translations], ipa: w.ipa, examples: w.examples.map((e) => ({ ...e })), note: w.note, cefr: w.cefr }
+      const g = pool.get(k)
+      if (!g) pool.set(k, { senses: [s], freqRank: rankOf(w.term) })
+      else if (!g.senses.some((x) => x.pos === s.pos)) g.senses.push(s)
+    }
+  }
+  const cyrillic = /[а-яё]/i.test(q)
+  const qFold = q.toLowerCase().replace(/ё/g, 'е').replace(/^to\s+/, '')
+  const matched: string[] = []
+  const push = (k: string) => {
+    if (matched.length < limit && !matched.includes(k)) matched.push(k)
+  }
+  if (cyrillic) {
+    for (const [k, v] of pool) {
+      if (v.senses.some((s) => s.translations.some((t) => t.toLowerCase().replace(/ё/g, 'е') === qFold))) push(k)
+    }
+    for (const [k, v] of pool) {
+      if (v.senses.some((s) => s.translations.some((t) => t.toLowerCase().replace(/ё/g, 'е').includes(qFold)))) push(k)
+    }
+  } else {
+    if (pool.has(qFold)) push(qFold)
+    const stripped = qFold.replace(/(?:ed|ing|s)$/, '')
+    if (stripped.length >= 3 && pool.has(stripped)) push(stripped)
+    for (const k of pool.keys()) if (k.startsWith(qFold)) push(k)
+    for (const k of pool.keys()) if (k.includes(` ${qFold}`)) push(k)
+  }
+  const entries = matched.map((k) => {
+    const g = pool.get(k)!
+    let senses = g.senses
+    if (cyrillic) {
+      const idx = senses.findIndex((s) => s.translations.some((t) => t.toLowerCase().replace(/ё/g, 'е').includes(qFold)))
+      if (idx > 0) senses = [senses[idx]!, ...senses.filter((_, i) => i !== idx)]
+    }
+    const [draft, ...alternatives] = senses
+    return {
+      draft: draft!,
+      alternatives: alternatives.slice(0, 3),
+      freqRank: g.freqRank,
+      duplicate: duplicateOf(deck.id, draft!.term, draft!.pos),
+      source: 'dictionary' as const,
+    }
+  })
+  return { available: true, entries }
+}
+
 function autofill(body: Body) {
-  if (!mockControl.autofill) throw new Fail(503, 'autofill is not configured')
   const term = String(body.term ?? '').replace(/\s+/g, ' ').trim()
   if (!term) throw new Fail(400, 'term is empty')
   if (term.length > 200) throw new Fail(400, 'term is longer than 200 characters')
   const deck = mustDeck(body.deckId as string | undefined)
+  if (!mockControl.autofill) {
+    const local = dictionaryLookup(deck, term, 1).entries[0]
+    if (local && normalizeTerm(local.draft.term) === normalizeTerm(term)) return local
+    throw new Fail(503, 'autofill is not configured')
+  }
   const key = normalizeTerm(term)
   if (key.startsWith('zz')) throw new Fail(502, 'autofill failed')
   const hint = String(body.hint ?? '').toLowerCase()
@@ -1170,8 +1237,9 @@ function me(now: Date) {
     weeklyReport: settings.weeklyReport,
     weeklyReportDay: settings.weeklyReportDay,
     weeklyReportTime: settings.weeklyReportTime,
-    // Written exercises are graded by a fake Claude here (off with ?mock=noautofill).
+    // Written exercises are graded by a fake grader here (off with ?mock=noautofill).
     grading: mockControl.autofill,
+    dictionary: true,
     onboarded: settings.onboarded,
     coachSeen: settings.coachSeen,
   }
@@ -1562,6 +1630,13 @@ function handle(method: string, url: URL, body: unknown): unknown {
   }
 
   // ---------- words ----------
+
+  if (p === '/api/dictionary' && method === 'GET') {
+    const deck = mustDeck(url.searchParams.get('deck') ?? undefined)
+    if (!hasLangs(deck)) throw new Fail(400, `"${deck.name}" has no languages`)
+    const limit = Math.min(25, Math.max(1, Number(url.searchParams.get('limit') ?? 8) || 8))
+    return dictionaryLookup(deck, url.searchParams.get('q') ?? '', limit)
+  }
 
   if (p === '/api/words/autofill' && method === 'POST') return autofill(B)
 

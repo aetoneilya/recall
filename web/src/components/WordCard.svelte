@@ -58,7 +58,7 @@
 {#snippet example(text: string, translation: string | null)}
   <div class="example reveal-in">
     <p lang={target}>
-      {#each markTerm(text, item.word.term) as p, i (i)}{#if p.hit}<b>{p.text}</b>{:else}{p.text}{/if}{/each}
+      {#each markTerm(text, item.word.term, item.word.forms) as p, i (i)}{#if p.hit}<b>{p.text}</b>{:else}{p.text}{/if}{/each}
     </p>
     {#if translation}<p class="ex-tr" lang={native}>{translation}</p>{/if}
   </div>

@@ -21,7 +21,7 @@ export interface AnswerCheck {
   suggestedRating: 1 | 2 | 3
 }
 
-type AnswerWord = Pick<Word, 'term' | 'translations'>
+type AnswerWord = Pick<Word, 'term' | 'translations' | 'forms'>
 
 const PLACEHOLDERS: Record<string, string> = {
   sb: 'someone', smb: 'someone', somebody: 'someone',
@@ -142,7 +142,7 @@ export function checkAnswer(input: string, word: AnswerWord, direction: Directio
   // "frowned" for "to frown": the right word in the wrong form.
   if (english) {
     for (const c of cands) {
-      if (blankTerm(typed, c.norm) === '___') return { verdict: 'close', distance: editDistance(typed, c.norm), matched: c.display, suggestedRating: 2 }
+      if (blankTerm(typed, c.norm, word.forms) === '___') return { verdict: 'close', distance: editDistance(typed, c.norm), matched: c.display, suggestedRating: 2 }
     }
   }
   return { verdict: 'wrong', distance: bestD, matched: best.display, suggestedRating: 1 }

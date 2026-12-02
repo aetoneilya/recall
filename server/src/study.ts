@@ -83,7 +83,7 @@ export interface QueueOptions {
   deckId?: string
   // One new card after every `newEvery` reviews.
   newEvery?: number
-  // Write items can be graded here (Claude configured): rules may get one.
+  // Write items can be graded here (OpenAI configured): rules may get one.
   grading?: boolean
 }
 

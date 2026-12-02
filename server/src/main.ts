@@ -1,3 +1,5 @@
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createApp } from './app.ts'
 import { startBackups } from './backup.ts'
 import { startBot } from './bot.ts'
@@ -10,6 +12,15 @@ import { lexiconOf } from './lexicon.ts'
 import { currentPacks, usePackDir } from './pack-data.ts'
 import { syncFreqRanks } from './repo.ts'
 import { migrationEnv } from './users.ts'
+
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
+for (const envPath of [path.join(rootDir, '.env'), path.resolve('.env')]) {
+  try {
+    process.loadEnvFile(envPath)
+  } catch {
+    // Optional in local dev; production uses systemd's EnvironmentFile.
+  }
+}
 
 const cfg = loadConfig()
 let db: Db
@@ -26,7 +37,7 @@ if (!lexicon.vocabTest()) console.warn(`${cfg.dataDir}/vocab-test.json is missin
 syncFreqRanks(db, lexicon)
 usePackDir(cfg.dataDir)
 if (!currentPacks().length) console.warn(`${cfg.dataDir}/packs has no valid packs: content packs and verb forms are off`)
-if (!cfg.anthropicApiKey) console.warn('ANTHROPIC_API_KEY is not set: ✨ autofill is off')
+if (!cfg.openaiApiKey) console.warn('OPENAI_API_KEY / OPENAI_TOKEN is not set: ✨ autofill uses the offline dictionary only')
 
 if (cfg.dev) console.warn('DEV mode: no authentication')
 else {

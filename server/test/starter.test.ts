@@ -6,8 +6,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { blankTerm, dedupeKey } from '@recall/core'
 import { DEFAULT_DATA_DIR } from '../src/config.ts'
-import { packLoader, parsePack, setPacks, usePackDir } from '../src/pack-data.ts'
+import { currentPacks, packLoader, parsePack, setPacks, usePackDir, verbForms } from '../src/pack-data.ts'
 import { addPack, listPacks } from '../src/packs.ts'
 import { createDeck, searchWords } from '../src/repo.ts'
 import { buildQueue } from '../src/study.ts'
@@ -63,6 +64,28 @@ describe('the words format', () => {
       err.mockRestore()
       log.mockRestore()
     }
+  })
+  it('loads the bundled starter packs with unique keys, clean cloze blanks and distinct primary translations', { timeout: 15_000 }, () => {
+    const starter = currentPacks().filter((p) => p.format === 'words')
+    expect(starter.map((p) => p.id)).toEqual(['starter-a1', 'starter-a2', 'starter-b1', 'starter-b2', 'starter-c1'])
+    const keys = new Set<string>()
+    const prompts = new Set<string>()
+    const issues: string[] = []
+    for (const p of starter) {
+      for (const { word } of p.words!) {
+        if (word.cefr !== p.level) issues.push(`${p.id} ${word.term}: cefr ${word.cefr} !== ${p.level}`)
+        const k = dedupeKey(word.term, word.pos)
+        if (keys.has(k)) issues.push(`duplicate key ${k}`)
+        keys.add(k)
+        const ex = word.examples[0]
+        if (!ex) issues.push(`${word.term} missing example`)
+        else if (blankTerm(ex.text, word.term, verbForms(word.term, word.pos)) === null) issues.push(`unblanked ${word.term}: ${ex.text}`)
+        const prompt = `${word.pos}|${word.translations[0]!.toLowerCase()}`
+        if (prompts.has(prompt)) issues.push(`duplicate prompt ${prompt} on ${word.term}`)
+        prompts.add(prompt)
+      }
+    }
+    expect(issues).toEqual([])
   })
 })
 

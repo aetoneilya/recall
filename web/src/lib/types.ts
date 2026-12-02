@@ -43,8 +43,10 @@ export interface Me {
   botUsername: string | null
   // Newer servers only.
   fsrs?: FsrsParams
-  // Written exercises can be graded here (Claude is configured).
+  // Written exercises can be graded here (OpenAI is configured).
   grading?: boolean
+  // Built-in offline EN↔RU dictionary is loaded on this server.
+  dictionary?: boolean
   weeklyReport?: boolean
   // 0 = Sunday.
   weeklyReportDay?: number
@@ -271,6 +273,12 @@ export interface AutofillResult {
   alternatives: Draft[]
   freqRank: number | null
   duplicate: Word | null
+  source?: 'openai' | 'dictionary'
+}
+
+export interface DictionaryResponse {
+  available: boolean
+  entries: AutofillResult[]
 }
 
 // ---------- dashboard ----------

@@ -24,7 +24,7 @@ describe('pack data', () => {
   it('loads the bundled irregular verbs pack', () => {
     const p = currentPacks().find((x) => x.id === 'irregular-verbs')
     expect(p).toMatchObject({ id: 'irregular-verbs', name: 'Irregular verbs', kind: 'topic', format: 'irregular-verbs' })
-    expect(p!.facts).toHaveLength(159)
+    expect(p!.facts).toHaveLength(171)
     expect(p!.facts[0]).toEqual({
       key: 'be',
       front: '**to be**\nбыть, находиться',
@@ -74,6 +74,9 @@ describe('verb forms', () => {
     expect(verbForms('lead', 'noun')).toBeNull()
     expect(verbForms('to lead', 'verb')).toEqual({ past: ['led'], participle: ['led'] })
     expect(verbForms('to give up', 'phrasal_verb')).toEqual({ past: ['gave up'], participle: ['given up'] })
+    expect(verbForms('to blow up', 'phrasal_verb')).toEqual({ past: ['blew up'], participle: ['blown up'] })
+    expect(verbForms('to forgive', 'verb')).toEqual({ past: ['forgave'], participle: ['forgiven'] })
+    expect(verbForms('to rebuild', 'verb')).toEqual({ past: ['rebuilt'], participle: ['rebuilt'] })
     expect(verbForms('to give up', 'verb')).toBeNull()
   })
 
@@ -163,13 +166,13 @@ describe('pack routes and tools', () => {
   it('lists and adds packs over REST and MCP', async () => {
     const list = (await (await fetch(`${url}/api/packs`)).json()) as any
     const verbs = (packs: any[]) => packs.filter((p) => p.id === 'irregular-verbs')
-    expect(verbs(list.packs)).toEqual([expect.objectContaining({ id: 'irregular-verbs', name: 'Irregular verbs', count: 159, added: false, missing: 159 })])
+    expect(verbs(list.packs)).toEqual([expect.objectContaining({ id: 'irregular-verbs', name: 'Irregular verbs', count: 171, added: false, missing: 171 })])
     const added = (await (await send(`${url}/api/packs/irregular-verbs`, 'POST', {})).json()) as any
-    expect(added).toMatchObject({ added: 159, deck: { name: 'English' } })
+    expect(added).toMatchObject({ added: 171, deck: { name: 'English' } })
     expect(verbs(added.packs)).toMatchObject([{ added: true, missing: 0, deckName: 'English' }])
     expect((await send(`${url}/api/packs/nope`, 'POST', {})).status).toBe(404)
     expect(verbs(await callTool(url, 'static-mcp-token', 'list_packs'))).toEqual([expect.objectContaining({ id: 'irregular-verbs', added: true, deckId: added.deck.id })])
-    expect(await callTool(url, 'static-mcp-token', 'add_pack', { id: 'irregular-verbs' })).toMatchObject({ added: 0, alreadyAdded: 159 })
+    expect(await callTool(url, 'static-mcp-token', 'add_pack', { id: 'irregular-verbs' })).toMatchObject({ added: 0, alreadyAdded: 171 })
     // First thing in the session: the most frequent verb.
     const q = (await (await fetch(`${url}/api/queue`)).json()) as any
     expect(q.items[0]).toMatchObject({ kind: 'fact', fact: { front: '**to be**\nбыть, находиться' } })

@@ -1,8 +1,6 @@
-// ✨ Autofill: Claude drafts a word (translations, IPA, examples, CEFR, a
-// usage note) from a bare term. Structured outputs guarantee the JSON shape;
-// the server-side refusal fallback re-runs a declined request on another model.
-import Anthropic from '@anthropic-ai/sdk'
-import type { BetaContentBlockParam, BetaMessage, MessageCreateParamsNonStreaming } from '@anthropic-ai/sdk/resources/beta/messages/messages'
+// ✨ Autofill: OpenAI (Responses API) drafts a word (translations, IPA,
+// examples, CEFR, a usage note) from a bare term. Strict structured outputs
+// guarantee the JSON shape; responses are sent with store: false.
 import { CEFR_LEVELS, cleanWord, LIMITS, PARTS_OF_SPEECH, type CleanWord, type Deck, type Example, type Word } from '@recall/core'
 import type { AppContext } from './context.ts'
 import type { Db } from './db.ts'
@@ -11,19 +9,99 @@ import { findDuplicate, HttpError, LANGUAGE_NAMES } from './repo.ts'
 import { studyDay } from './study.ts'
 import { userDayOptions, type User } from './users.ts'
 
-// The slice of the SDK client autofill uses; tests pass a fake.
-export interface AutofillClient {
-  beta: { messages: { create(body: MessageCreateParamsNonStreaming): Promise<BetaMessage> } }
+export const OPENAI_RESPONSES_URL = 'https://api.openai.com/v1/responses'
+export const DEFAULT_OPENAI_MODEL = 'gpt-5.4-mini'
+const MAX_TOKENS = 8000
+const TIMEOUT_MS = 30_000
+
+export type InputContent =
+  | { type: 'input_text'; text: string }
+  | { type: 'input_image'; detail: 'high' | 'low' | 'auto'; image_url: string }
+
+export interface ResponsesRequest {
+  model: string
+  instructions: string
+  input: { role: 'user'; content: InputContent[] }[]
+  max_output_tokens: number
+  reasoning: { effort: 'low' | 'medium' | 'high' }
+  store: false
+  service_tier: 'default'
+  text: {
+    format: {
+      type: 'json_schema'
+      name: string
+      strict: true
+      schema: Record<string, unknown>
+    }
+  }
 }
 
-export const FALLBACK_BETA = 'server-side-fallback-2026-07-01'
-const MAX_TOKENS = 8000
+export interface ResponsesReply {
+  model?: string
+  status: string
+  incomplete_details?: { reason?: string } | null
+  output?: {
+    type: string
+    content?: { type: string; text?: string; refusal?: string }[]
+  }[]
+  usage?: {
+    input_tokens?: number
+    output_tokens?: number
+  }
+}
+
+export class AutofillTimeoutError extends Error {
+  constructor(message = 'OpenAI request timed out') {
+    super(message)
+  }
+}
+
+export class AutofillHttpError extends Error {
+  status: number
+  constructor(status: number, message = `OpenAI HTTP ${status}`) {
+    super(message)
+    this.status = status
+  }
+}
+
+// The OpenAI Responses transport; tests pass a fake.
+export interface AutofillClient {
+  respond(body: ResponsesRequest): Promise<ResponsesReply>
+}
+
+export function makeOpenAIClient(apiKey: string, timeoutMs = TIMEOUT_MS): AutofillClient {
+  return {
+    async respond(body) {
+      let res: Response
+      try {
+        // Deliberately ignore OPENAI_BASE_URL: send the personal key only to the official API, no redirects.
+        res = await fetch(OPENAI_RESPONSES_URL, {
+          method: 'POST',
+          redirect: 'error',
+          signal: AbortSignal.timeout(timeoutMs),
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(body),
+        })
+      } catch (e) {
+        const name = (e as { name?: string })?.name
+        if (name === 'TimeoutError' || name === 'AbortError') throw new AutofillTimeoutError()
+        throw e
+      }
+      if (!res.ok) {
+        await res.arrayBuffer().catch(() => {})
+        throw new AutofillHttpError(res.status)
+      }
+      return (await res.json()) as ResponsesReply
+    },
+  }
+}
 
 export function autofillClient(ctx: AppContext): AutofillClient | null {
   if (ctx.autofill === undefined) {
-    ctx.autofill = ctx.cfg.anthropicApiKey
-      ? new Anthropic({ apiKey: ctx.cfg.anthropicApiKey, timeout: 30_000 })
-      : null
+    ctx.autofill = ctx.cfg.openaiApiKey ? makeOpenAIClient(ctx.cfg.openaiApiKey) : null
   }
   return ctx.autofill
 }
@@ -86,8 +164,8 @@ export type Draft = Omit<CleanWord, 'tags'>
 
 const sameText = (a: string, b: string) => a.replace(/\s+/g, ' ').trim().toLowerCase() === b.replace(/\s+/g, ' ').trim().toLowerCase()
 
-// The sentence the word was met in goes first (kept with Claude's translation
-// when Claude used it verbatim), the others after it, at most 5.
+// The sentence the word was met in goes first (kept with the model's translation
+// when it used the sentence verbatim), the others after it, at most 5.
 export function withFirstExample(examples: Example[], sentence: string): Example[] {
   const text = sentence.replace(/\s+/g, ' ').trim()
   if (!text || text.length > LIMITS.example) return examples
@@ -120,6 +198,7 @@ export interface AutofillResult {
   freqRank: number | null
   // The deck already has this term (same normalised term and part of speech).
   duplicate: Word | null
+  source?: 'openai' | 'dictionary'
 }
 
 function usageToday(db: Db, userId: string, day: string): number {
@@ -127,13 +206,13 @@ function usageToday(db: Db, userId: string, day: string): number {
 }
 
 export interface StructuredCall {
-  // For the log line: "autofill", "extract".
+  // For the log line and JSON schema name: "autofill", "extract", "grade", "exercises".
   label: string
   detail: string
   system: string
-  content: string | BetaContentBlockParam[]
+  content: string | InputContent[]
   schema: Record<string, unknown>
-  // The 422 message when Claude declines; default autofill's.
+  // The 422 message when the model declines; default autofill's.
   refusal?: string
 }
 
@@ -151,37 +230,67 @@ export async function structuredCall(ctx: AppContext, user: User, call: Structur
   db.prepare(`INSERT INTO autofill_usage(user_id, day, calls) VALUES (?, ?, 1)
     ON CONFLICT(user_id, day) DO UPDATE SET calls = calls + 1`).run(user.id, day)
 
-  let msg: BetaMessage
+  const content: InputContent[] = typeof call.content === 'string'
+    ? [{ type: 'input_text', text: call.content }]
+    : call.content
+
+  let reply: ResponsesReply
   try {
-    msg = await client.beta.messages.create({
-      model: cfg.claudeModel,
-      max_tokens: MAX_TOKENS,
-      betas: [FALLBACK_BETA],
-      fallbacks: 'default',
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: call.schema } },
-      system: call.system,
-      messages: [{ role: 'user', content: call.content }],
+    reply = await client.respond({
+      model: cfg.openaiModel,
+      instructions: call.system,
+      input: [{ role: 'user', content }],
+      max_output_tokens: MAX_TOKENS,
+      reasoning: { effort: 'low' },
+      store: false,
+      service_tier: 'default',
+      text: {
+        format: {
+          type: 'json_schema',
+          name: call.label,
+          strict: true,
+          schema: call.schema,
+        },
+      },
     })
   } catch (e) {
-    if (e instanceof Anthropic.APIConnectionTimeoutError) throw new HttpError(504, 'autofill timed out, try again')
-    if (e instanceof Anthropic.RateLimitError) throw new HttpError(503, 'autofill is busy, try again in a minute')
-    if (e instanceof Anthropic.APIError) {
-      console.error(`autofill: API error ${e.status ?? ''}: ${e.message}`)
+    if (e instanceof AutofillTimeoutError) throw new HttpError(504, 'autofill timed out, try again')
+    if (e instanceof AutofillHttpError) {
+      if (e.status === 429) throw new HttpError(503, 'autofill is busy, try again in a minute')
+      console.error(`autofill: OpenAI HTTP ${e.status}`)
       throw new HttpError(502, 'autofill failed')
     }
     throw e
   }
 
-  const u = msg.usage
+  const u = reply.usage ?? {}
   db.prepare('UPDATE autofill_usage SET input_tokens = input_tokens + ?, output_tokens = output_tokens + ? WHERE user_id = ? AND day = ?')
     .run(u.input_tokens ?? 0, u.output_tokens ?? 0, user.id, day)
-  console.log(`${call.label} user=${user.id} ${call.detail} model=${msg.model} stop=${msg.stop_reason} in=${u.input_tokens} out=${u.output_tokens}`)
+  console.log(`${call.label} user=${user.id} ${call.detail} model=${reply.model ?? cfg.openaiModel} status=${reply.status} in=${u.input_tokens ?? 0} out=${u.output_tokens ?? 0}`)
 
-  if (msg.stop_reason === 'refusal') {
-    throw new HttpError(422, call.refusal ?? 'Claude declined to fill in this term', { category: msg.stop_details?.category ?? null })
+  const texts: string[] = []
+  for (const out of reply.output ?? []) {
+    if (out.type !== 'message') continue
+    for (const block of out.content ?? []) {
+      if (block.type === 'refusal') {
+        throw new HttpError(422, call.refusal ?? 'ChatGPT declined to fill in this term', { category: block.refusal ?? 'refusal' })
+      }
+      if (block.type === 'output_text' && typeof block.text === 'string') {
+        texts.push(block.text)
+      }
+    }
   }
-  if (msg.stop_reason === 'max_tokens') throw new HttpError(502, 'autofill answer was cut off, try again')
-  const text = msg.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('')
+
+  if (reply.status === 'incomplete') {
+    const reason = reply.incomplete_details?.reason
+    if (reason === 'content_filter') {
+      throw new HttpError(422, call.refusal ?? 'ChatGPT declined to fill in this term', { category: 'content_filter' })
+    }
+    throw new HttpError(502, 'autofill answer was cut off, try again')
+  }
+  if (reply.status !== 'completed') throw new HttpError(502, 'autofill failed')
+
+  const text = texts.join('')
   try {
     return JSON.parse(text)
   } catch {
@@ -196,22 +305,74 @@ export interface AutofillInput {
   context?: string
 }
 
+const isEnRu = (deck: Pick<Deck, 'targetLang' | 'nativeLang'>) => (deck.targetLang ?? 'en') === 'en' && (deck.nativeLang ?? 'ru') === 'ru'
+
+// Instant lookup from the bundled EN↔RU dictionary, shaped like autofill's answer.
+export function dictionaryAutofill(ctx: AppContext, user: User, deck: Deck, input: AutofillInput): AutofillResult | null {
+  if (!isEnRu(deck)) return null
+  const lex = lexiconOf(ctx)
+  const dict = lex.dictionary()
+  if (!dict) return null
+  const hit = dict.lookup(input.term, input.hint)
+  if (!hit) return null
+  const context = input.context?.replace(/\s+/g, ' ').trim().slice(0, 500)
+  const draft = { ...hit.draft, examples: context ? withFirstExample(hit.draft.examples, context) : hit.draft.examples }
+  return {
+    draft,
+    alternatives: hit.alternatives,
+    freqRank: lex.rank(draft.term),
+    duplicate: findDuplicate(ctx.db, user.id, deck.id, draft.term, draft.pos),
+    source: 'dictionary',
+  }
+}
+
+export function dictionarySearch(ctx: AppContext, user: User, deck: Deck, query: string, limit = 8): { available: boolean; entries: AutofillResult[] } {
+  if (!isEnRu(deck)) return { available: false, entries: [] }
+  const lex = lexiconOf(ctx)
+  const dict = lex.dictionary()
+  if (!dict) return { available: false, entries: [] }
+  const q = query.replace(/\s+/g, ' ').trim()
+  if (!q) return { available: true, entries: [] }
+  const entries = dict.search(q, limit).map((m) => ({
+    draft: m.draft,
+    alternatives: m.alternatives,
+    freqRank: lex.rank(m.draft.term),
+    duplicate: findDuplicate(ctx.db, user.id, deck.id, m.draft.term, m.draft.pos),
+    source: 'dictionary' as const,
+  }))
+  return { available: true, entries }
+}
+
 export async function autofill(ctx: AppContext, user: User, deck: Deck, input: AutofillInput): Promise<AutofillResult> {
-  if (!autofillClient(ctx)) throw new HttpError(503, 'autofill is not configured')
   const term = input.term.replace(/\s+/g, ' ').trim()
   if (!term) throw new HttpError(400, 'term is empty')
   if (term.length > 200) throw new HttpError(400, 'term is longer than 200 characters')
   const hint = input.hint?.trim().slice(0, 300)
   const context = input.context?.replace(/\s+/g, ' ').trim().slice(0, 500)
+  if (!autofillClient(ctx)) {
+    const local = dictionaryAutofill(ctx, user, deck, { term, hint, context })
+    if (local) return local
+    throw new HttpError(503, 'autofill is not configured')
+  }
   const { db } = ctx
   const lines = [`Term: ${term}`, ...(hint ? [`Hint: ${hint}`] : []), ...(context ? [`Context: ${context}`] : [])]
-  const parsed = (await structuredCall(ctx, user, {
-    label: 'autofill',
-    detail: `term=${JSON.stringify(term)}`,
-    system: systemPrompt(deck),
-    content: lines.join('\n'),
-    schema: AUTOFILL_SCHEMA,
-  })) as { draft?: unknown; alternatives?: unknown } | null
+  let parsed: { draft?: unknown; alternatives?: unknown } | null
+  try {
+    parsed = (await structuredCall(ctx, user, {
+      label: 'autofill',
+      detail: `term=${JSON.stringify(term)}`,
+      system: systemPrompt(deck),
+      content: lines.join('\n'),
+      schema: AUTOFILL_SCHEMA,
+    })) as { draft?: unknown; alternatives?: unknown } | null
+  } catch (e) {
+    // When OpenAI is over the daily limit or unreachable, fall back to the offline dictionary if it knows the word.
+    if (e instanceof HttpError && [429, 502, 503, 504].includes(e.status)) {
+      const local = dictionaryAutofill(ctx, user, deck, { term, hint, context })
+      if (local) return local
+    }
+    throw e
+  }
   if (!parsed || typeof parsed !== 'object') throw new HttpError(502, 'autofill returned an incomplete word')
   const draft = toDraft(parsed.draft)
   if (!draft) throw new HttpError(502, 'autofill returned an incomplete word')

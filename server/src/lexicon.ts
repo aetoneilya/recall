@@ -7,6 +7,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { AppContext } from './context.ts'
+import { parseDictionary, type Dictionary } from './dictionary.ts'
 
 export interface TestBand {
   // Inclusive rank range, e.g. 1001..2000.
@@ -75,6 +76,7 @@ export interface Lexicon {
   freqSize(): number
   vocabTest(): VocabTestData | null
   scale(): VocabScale | null
+  dictionary(): Dictionary | null
   // Increments whenever the frequency list is (re)loaded.
   freqVersion(): number
 }
@@ -82,7 +84,7 @@ export interface Lexicon {
 const RECHECK_MS = 30_000
 
 // Re-reads `file` through `parse` when its mtime changes; null while missing or broken.
-function cached<T>(file: string, parse: (text: string) => T): () => T | null {
+function cachedRaw<T>(file: string, parse: (buf: Buffer) => T): () => T | null {
   let checkedAt = -Infinity
   let mtime = -1
   let value: T | null = null
@@ -102,7 +104,7 @@ function cached<T>(file: string, parse: (text: string) => T): () => T | null {
     if (m === mtime) return value
     mtime = m
     try {
-      value = parse(fs.readFileSync(file, 'utf8'))
+      value = parse(fs.readFileSync(file))
       console.log(`loaded ${file}`)
     } catch (e) {
       console.error(`cannot load ${file}: ${(e as Error).message}`)
@@ -111,6 +113,8 @@ function cached<T>(file: string, parse: (text: string) => T): () => T | null {
     return value
   }
 }
+
+const cached = <T>(file: string, parse: (text: string) => T) => cachedRaw(file, (b) => parse(b.toString('utf8')))
 
 // ---------- frequency list ----------
 
@@ -188,7 +192,12 @@ export function termTokens(term: string): string[] {
   return t ? t.split(' ').filter((x) => x !== '-') : []
 }
 
-export function makeLexicon(freq: () => Map<string, number> | null, test: () => VocabTestData | null, scale: () => VocabScale | null): Lexicon {
+export function makeLexicon(
+  freq: () => Map<string, number> | null,
+  test: () => VocabTestData | null,
+  scale: () => VocabScale | null,
+  dictionary: () => Dictionary | null = () => null,
+): Lexicon {
   let version = 0
   let last: Map<string, number> | null = null
   const lemmaOf = (word: string): string | null => {
@@ -236,6 +245,7 @@ export function makeLexicon(freq: () => Map<string, number> | null, test: () => 
     },
     vocabTest: test,
     scale,
+    dictionary,
   }
 }
 
@@ -379,6 +389,7 @@ export function loadLexicon(dir: string): Lexicon {
     cached(path.join(dir, 'en-freq.tsv'), parseFrequencies),
     cached(path.join(dir, 'vocab-test.json'), parseVocabTest),
     cached(path.join(dir, 'vocab-scale.json'), parseScale),
+    cachedRaw(path.join(dir, 'dictionary.json.gz'), parseDictionary),
   )
 }
 

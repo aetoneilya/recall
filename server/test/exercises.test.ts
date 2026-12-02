@@ -1,15 +1,14 @@
 // Grammar exercises: pools, picking, the review flow's attempts, the import
-// and Claude's top-up. Rules here are invented (the real pool is private).
-import type { BetaMessage, MessageCreateParamsNonStreaming } from '@anthropic-ai/sdk/resources/beta/messages/messages'
+// and OpenAI's top-up. Rules here are invented (the real pool is private).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { AutofillClient } from '../src/autofill.ts'
+import { DEFAULT_OPENAI_MODEL } from '../src/autofill.ts'
 import { addExercises, listExercises, pickExercises, updateExercise } from '../src/exercises.ts'
 import { createFact, factItem } from '../src/facts.ts'
 import { importExercises, parseRules, preferReviewed, ruleBack, ruleTags, type RuleFile } from '../src/import-exercises.ts'
 import { createDeck } from '../src/repo.ts'
 import { applyReviews, buildQueue, undoReview } from '../src/study.ts'
 import { exerciseTopupTick, topupCandidates, topupFact } from '../src/topup.ts'
-import { callTool, listen, makeCtx, send, TZ, type TestCtx } from './helpers.ts'
+import { callTool, fakeOpenAI, listen, makeCtx, openaiReply, send, TZ, type TestCtx } from './helpers.ts'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -236,17 +235,9 @@ describe('exercise routes and tools', () => {
   })
 })
 
-describe('Claude top-up', () => {
-  function message(body: unknown): BetaMessage {
-    return { id: 'm', type: 'message', role: 'assistant', model: 'claude-opus-5-5', stop_reason: 'end_turn', stop_sequence: null, stop_details: null,
-      content: [{ type: 'text', text: JSON.stringify(body), citations: null }], usage: { input_tokens: 100, output_tokens: 50 } } as unknown as BetaMessage
-  }
+describe('OpenAI top-up', () => {
   const ok = { practisesTheRule: true, exactlyOneRight: true, noDistractorGrammatical: true, noGiveaway: true }
-  const fake = (body: unknown) => {
-    const calls: MessageCreateParamsNonStreaming[] = []
-    const client: AutofillClient = { beta: { messages: { create: async (b) => (calls.push(b), message(body)) } } }
-    return { client, calls }
-  }
+  const fake = (body: unknown) => fakeOpenAI(() => openaiReply(body))
 
   it('asks for new tap items for a low pool once a day and keeps only the ones that check out', async () => {
     const { client, calls } = fake({
@@ -268,9 +259,15 @@ describe('Claude top-up', () => {
 
     const r = await topupFact(ctx, ctx.user.id, fact.id)
     expect(r).toEqual({ proposed: 7, added: 2, dropped: 5 })
-    expect(calls[0]).toMatchObject({ model: 'claude-opus-5-5', output_config: { effort: 'low', format: { type: 'json_schema' } } })
-    expect(calls[0]!.messages[0]!.content).toMatch(/Rule: Third person -s[\s\S]*- Sentence 1 ___ here/)
-    expect(calls[0]!.system).toMatch(/tapping/)
+    expect(calls[0]).toMatchObject({
+      model: DEFAULT_OPENAI_MODEL,
+      reasoning: { effort: 'low' },
+      store: false,
+      text: { format: { type: 'json_schema', name: 'exercises', strict: true } },
+    })
+    const promptText = (calls[0]!.input[0]!.content[0] as { text: string }).text
+    expect(promptText).toMatch(/Rule: Third person -s[\s\S]*- Sentence 1 ___ here/)
+    expect(calls[0]!.instructions).toMatch(/tapping/)
     expect(listExercises(ctx.db, ctx.user.id, fact.id).slice(3).map((e) => [e.type, e.prompt, e.options, e.wrong, e.createdBy])).toEqual([
       ['choose', 'She ___ coffee every day.', ['drinks', 'drink', 'drinking'], null, 'claude'], ['spot', 'He like jazz a lot.', ['likes', 'liking'], 'like', 'claude'],
     ])

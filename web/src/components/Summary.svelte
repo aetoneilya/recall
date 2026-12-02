@@ -111,7 +111,7 @@
     {:else if firstRun}
       <span class="first"><Icon name="sparkle" size={30} stroke={1.6} /></span>
       <h2>Add your first words</h2>
-      <p class="muted">Type a word you met and Claude fills in the translation, pronunciation and an example. It's ready to review right away.</p>
+      <p class="muted">Type a word you met and Mnemosyne fills in the translation, pronunciation and an example. It's ready to review right away.</p>
       <div class="next-steps">
         <button class="btn primary block" onclick={() => navigate('/add?from=/')}><Icon name="plus" size={18} stroke={2.2} /> Add a word</button>
         {#if bot}

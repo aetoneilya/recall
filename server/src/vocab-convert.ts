@@ -72,7 +72,7 @@ const PARTICLES = 'up|down|out|off|in|on|over|away|back|through|around|about|alo
 
 // Part of speech from the term itself: a "(adj.)" marker, "to …" for verbs
 // ("to … up" for phrasal verbs), several words for phrases; one bare word is
-// "other" (unknown) — Claude can fill it in later.
+// "other" (unknown) — autofill can fill it in later.
 export function termAndPos(raw: string): { term: string; pos: PartOfSpeech } {
   let term = raw.replace(/\s+/g, ' ').trim()
   let pos: PartOfSpeech | null = null

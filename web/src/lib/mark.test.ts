@@ -14,5 +14,17 @@ describe('markTerm', () => {
     ])
     expect(markTerm('He cried and cried', 'to cry').filter((p) => p.hit).map((p) => p.text)).toEqual(['cried', 'cried'])
     expect(markTerm('Nothing here.', 'to frown')).toEqual([{ text: 'Nothing here.', hit: false }])
+    expect(markTerm('My grandfather made this table.', 'to make', { past: ['made'], participle: ['made'] })).toEqual([
+      { text: 'My grandfather ', hit: false },
+      { text: 'made', hit: true },
+      { text: ' this table.', hit: false },
+    ])
+    expect(markTerm('The taxi driver ripped us off.', 'to rip off')).toEqual([
+      { text: 'The taxi driver ', hit: false },
+      { text: 'ripped', hit: true },
+      { text: ' us ', hit: false },
+      { text: 'off', hit: true },
+      { text: '.', hit: false },
+    ])
   })
 })

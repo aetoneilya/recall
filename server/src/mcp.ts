@@ -4,6 +4,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { CEFR_LEVELS, PARTS_OF_SPEECH, wordFace, type Cefr, type PartOfSpeech } from '@recall/core'
 import type { Request, Response } from 'express'
 import { z } from 'zod'
+import { dictionarySearch } from './autofill.ts'
 import type { AppContext } from './context.ts'
 import { dashboard } from './dashboard.ts'
 import { addPack, listPacks } from './packs.ts'
@@ -158,6 +159,20 @@ export function buildMcpServer(ctx: AppContext, user: User): McpServer {
     lex()
     const r = searchWords(db, uid, { deck: a.deck, q: a.query, status: a.status, pos: a.pos, cefr: a.cefr, tag: [...tagList(a.tag), ...(a.tags ?? [])], limit: a.limit ?? 20, offset: a.offset }, ctx.now())
     return { total: r.total, words: r.words.map(brief) }
+  }))
+
+  server.registerTool('lookup_dictionary', {
+    title: 'Look up in dictionary',
+    description: 'Looks up an English or Russian word or prefix in the built-in offline EN↔RU dictionary (~35k entries with General American IPA, CEFR levels, Russian translations and examples), and flags whether each result is already in the user\'s deck.',
+    inputSchema: {
+      query: z.string().min(1).max(200).describe('English word/phrase (inflected forms work) or Russian translation to look up.'),
+      deck: z.string().optional().describe('Deck name, id or language code; default the English deck.'),
+      limit: z.number().int().min(1).max(25).optional().describe('Default 8.'),
+    },
+    annotations: { readOnlyHint: true },
+  }, guard((a) => {
+    const deck = mustHaveLanguages(deckOf(a.deck))
+    return dictionarySearch(ctx, user, deck, a.query, a.limit ?? 8)
   }))
 
   server.registerTool('get_word', {
@@ -333,7 +348,7 @@ export function buildMcpServer(ctx: AppContext, user: User): McpServer {
     return { deck: { id: r.deck.id, name: r.deck.name }, added: r.added, alreadyAdded: r.alreadyAdded, duplicates: r.duplicates, exercises: r.exercises }
   }))
 
-  const EXERCISE_RULES = 'Items are answered by tapping on a phone, so write the tap types. choose: {type, text with exactly one "___", options (2–4), answer (one of the options)} — e.g. text "The backup runs ___ 3 a.m.", options ["at", "in", "on"], answer "at"; "—" as an option means nothing there (the zero article). spot: {type, text: a natural sentence with exactly one mistake, wrong: the wrong whole word(s) as they appear (once) in the text, options (1–4 replacements), answer (one of them)} — e.g. "His shoes gets wet every time it rains.", wrong "gets", options ["get", "getting", "got"], answer "get"; "—" as the answer means "delete it" ("See you on next week."). Each item practises the fact\'s rule (read it with search_facts first). Take the distractors from the rule\'s own contrast set (at / in / on; a / the / —; is / are), make exactly one option grammatical in that sentence, and give no hint that translates or names the answer. `explain`: one short line on why, in Russian. Vary contexts, subjects and the two types. Besides those, write: {type: "write", text: a task in Russian asking the learner to write their own sentence with the rule, e.g. "Напиши предложение о своём опыте с present perfect (ever/never)", rubric (optional, ≤ 500): what a right answer must do, for the grader — e.g. "Uses have/has + past participle with ever or never; no finished-time word"} — no answer or options. The server grades the sentence with Claude; at most one write item per review, and only where grading is available, so a rule still needs 3 tap items. One or two write items per rule are plenty. Legacy typed types are still accepted but not wanted: gap (text with "___" and a hint in parentheses, typed answer), fix (answer = the corrected sentence), rewrite ("sentence → cue ___"), each with optional `accepted` variants.'
+  const EXERCISE_RULES = 'Items are answered by tapping on a phone, so write the tap types. choose: {type, text with exactly one "___", options (2–4), answer (one of the options)} — e.g. text "The backup runs ___ 3 a.m.", options ["at", "in", "on"], answer "at"; "—" as an option means nothing there (the zero article). spot: {type, text: a natural sentence with exactly one mistake, wrong: the wrong whole word(s) as they appear (once) in the text, options (1–4 replacements), answer (one of them)} — e.g. "His shoes gets wet every time it rains.", wrong "gets", options ["get", "getting", "got"], answer "get"; "—" as the answer means "delete it" ("See you on next week."). Each item practises the fact\'s rule (read it with search_facts first). Take the distractors from the rule\'s own contrast set (at / in / on; a / the / —; is / are), make exactly one option grammatical in that sentence, and give no hint that translates or names the answer. `explain`: one short line on why, in Russian. Vary contexts, subjects and the two types. Besides those, write: {type: "write", text: a task in Russian asking the learner to write their own sentence with the rule, e.g. "Напиши предложение о своём опыте с present perfect (ever/never)", rubric (optional, ≤ 500): what a right answer must do, for the grader — e.g. "Uses have/has + past participle with ever or never; no finished-time word"} — no answer or options. The server grades the sentence with ChatGPT; at most one write item per review, and only where grading is available, so a rule still needs 3 tap items. One or two write items per rule are plenty. Legacy typed types are still accepted but not wanted: gap (text with "___" and a hint in parentheses, typed answer), fix (answer = the corrected sentence), rewrite ("sentence → cue ___"), each with optional `accepted` variants.'
 
   server.registerTool('list_exercises', {
     title: 'List exercises',
@@ -348,7 +363,7 @@ export function buildMcpServer(ctx: AppContext, user: User): McpServer {
     inputSchema: {
       factId: z.string(),
       items: z.array(z.object({
-        type: z.enum(['choose', 'spot', 'write', 'gap', 'fix', 'rewrite']).describe('choose or spot; write = the learner writes a sentence (graded by Claude); gap / fix / rewrite are legacy typed items.'),
+        type: z.enum(['choose', 'spot', 'write', 'gap', 'fix', 'rewrite']).describe('choose or spot; write = the learner writes a sentence (graded by ChatGPT); gap / fix / rewrite are legacy typed items.'),
         text: z.string().min(1).max(500).optional().describe('The sentence; for write, the task in Russian.'),
         prompt: z.string().min(1).max(500).optional().describe('Same as text (legacy name).'),
         options: z.array(z.string().min(1).max(100)).max(4).optional().describe('choose: 2–4 options; spot: 1–4 replacements. "—" = nothing.'),

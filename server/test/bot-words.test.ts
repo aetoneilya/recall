@@ -1,16 +1,15 @@
 // Adding words by messaging the bot: one word → added at once, a card with buttons,
 // duplicates, context sentences, batches, picking words from a paragraph or
-// a photo, draft ownership and expiry, the daily limit. Telegram and Claude
+// a photo, draft ownership and expiry, the daily limit. Telegram and OpenAI
 // are fakes.
-import type { BetaMessage, MessageCreateParamsNonStreaming } from '@anthropic-ai/sdk/resources/beta/messages/messages'
 import { describe, expect, it } from 'vitest'
 import { HELP_TEXT } from '../src/bot.ts'
 import { parseItem, parseMessage } from '../src/bot-words.ts'
-import type { AutofillClient } from '../src/autofill.ts'
+import { DEFAULT_OPENAI_MODEL, type AutofillClient, type ResponsesRequest } from '../src/autofill.ts'
 import { getWord, searchWords } from '../src/repo.ts'
 import { ensureUser } from '../src/users.ts'
 import { fakeBot } from './fake-telegram.ts'
-import { addWord, cardsOf, makeCtx, rate, type TestCtx } from './helpers.ts'
+import { addWord, cardsOf, makeCtx, openaiReply, rate, type TestCtx } from './helpers.ts'
 
 const ME = 1001
 const FRIEND = 2002
@@ -27,38 +26,30 @@ const SENSES: Record<string, { draft: Sense; alternatives: Sense[] }> = {
   },
 }
 
-function reply(body: unknown): BetaMessage {
-  return {
-    id: 'msg', type: 'message', role: 'assistant', model: 'claude-opus-5-5', stop_reason: 'end_turn', stop_sequence: null, stop_details: null,
-    content: [{ type: 'text', text: JSON.stringify(body), citations: null }], usage: { input_tokens: 10, output_tokens: 5 },
-  } as unknown as BetaMessage
-}
+const inputText = (req: ResponsesRequest) =>
+  req.input[0]!.content.map((b) => (b.type === 'input_text' ? b.text : '')).filter(Boolean).join('\n')
 
 // Autofill answers from SENSES (or a plain noun); extraction answers `candidates`.
-function claude(candidates: object[] = []) {
-  const calls: MessageCreateParamsNonStreaming[] = []
+function fakeAi(candidates: object[] = []) {
+  const calls: ResponsesRequest[] = []
   const extra: Record<string, string[]> = {}
   const client: AutofillClient = {
-    beta: {
-      messages: {
-        create: async (body) => {
-          calls.push(body)
-          if (String(body.system).includes('lexicographer')) {
-            const term = String(body.messages[0]!.content).match(/^Term: (.*)$/m)![1]!.toLowerCase()
-            const known = SENSES[term.replace(/ed$/, '')] ?? { draft: sense(term), alternatives: [] }
-            const draft = extra[term] ? { ...known.draft, translations: [...known.draft.translations, ...extra[term]!] } : known.draft
-            return reply({ draft, alternatives: known.alternatives })
-          }
-          return reply({ candidates })
-        },
-      },
+    respond: async (body) => {
+      calls.push(body)
+      if (body.instructions.includes('lexicographer')) {
+        const term = inputText(body).match(/^Term: (.*)$/m)![1]!.toLowerCase()
+        const known = SENSES[term.replace(/ed$/, '')] ?? { draft: sense(term), alternatives: [] }
+        const draft = extra[term] ? { ...known.draft, translations: [...known.draft.translations, ...extra[term]!] } : known.draft
+        return openaiReply({ draft, alternatives: known.alternatives }, { usage: { input_tokens: 10, output_tokens: 5 } })
+      }
+      return openaiReply({ candidates }, { usage: { input_tokens: 10, output_tokens: 5 } })
     },
   }
   return { client, calls, extra }
 }
 
 function setup(env: Record<string, string> = {}, candidates: object[] = []) {
-  const ai = claude(candidates)
+  const ai = fakeAi(candidates)
   const ctx = makeCtx({ BOT_TOKEN: '123456:TEST-fake-bot-token', OWNER_TELEGRAM_ID: String(ME), ALLOW_USER_IDS: String(FRIEND), ...env }, '2026-10-21T09:00:00Z', ai.client)
   const files = new Map<string, Uint8Array>()
   return { ctx, ai, files, tg: fakeBot(ctx, files) }
@@ -147,7 +138,7 @@ describe('adding a word by message', () => {
   it('uses the sentence it came with as the first example', async () => {
     const { ctx, ai, tg } = setup()
     await tg.message(ME, 'tenacious — She was tenacious in her pursuit of the truth.')
-    expect(String(ai.calls[0]!.messages[0]!.content)).toBe('Term: tenacious\nContext: She was tenacious in her pursuit of the truth.')
+    expect(inputText(ai.calls[0]!)).toBe('Term: tenacious\nContext: She was tenacious in her pursuit of the truth.')
     expect(words(ctx)[0]!.examples).toEqual([
       { text: 'She was tenacious in her pursuit of the truth.', translation: null },
       { text: 'Example with tenacious.', translation: 'Пример: tenacious.' },
@@ -223,11 +214,15 @@ describe('picking words from a paragraph or a photo', () => {
     addWord(ctx, 'frown', { pos: 'verb' })
     await tg.message(ME, PARAGRAPH)
     const call = ai.calls[0]!
-    expect(call.output_config).toMatchObject({ effort: 'low', format: { type: 'json_schema' } })
-    expect(call.model).toBe('claude-opus-5-5')
-    expect(call.system).toMatch(/most frequent English lemmas/)
-    expect(String(call.messages[0]!.content)).toContain(PARAGRAPH)
-    expect(String(call.messages[0]!.content)).toContain('Already in the learner\'s deck (skip): frown')
+    expect(call).toMatchObject({
+      model: DEFAULT_OPENAI_MODEL,
+      reasoning: { effort: 'low' },
+      store: false,
+      text: { format: { type: 'json_schema', name: 'extract', strict: true } },
+    })
+    expect(call.instructions).toMatch(/most frequent English lemmas/)
+    expect(inputText(call)).toContain(PARAGRAPH)
+    expect(inputText(call)).toContain('Already in the learner\'s deck (skip): frown')
     expect(tg.calls.filter((c) => c.method === 'sendMessage')[0]!.payload.text).toBe('🔍 Looking for words…')
     expect(tg.last()!.text).toBe([
       'Found 3 words worth learning — tap to pick, then ➕ Add selected:',
@@ -246,25 +241,25 @@ describe('picking words from a paragraph or a photo', () => {
     expect(added.map((w) => [w.term, w.examples[0]!.text])).toEqual([['red herring', 'It was a red herring.'], ['tenacious', 'The old man was tenacious.']])
     // One extraction call, then one autofill per selected word, with the gloss as a hint.
     expect(ai.calls).toHaveLength(3)
-    expect(String(ai.calls[1]!.messages[0]!.content)).toBe('Term: tenacious\nHint: упорный\nContext: The old man was tenacious.')
+    expect(inputText(ai.calls[1]!)).toBe('Term: tenacious\nHint: упорный\nContext: The old man was tenacious.')
   })
 
-  it('reads a photo: the largest size, downloaded through getFile, sent as an image block', async () => {
+  it('reads a photo: the largest size, downloaded through getFile, sent as an input_image block', async () => {
     const { ai, files, tg } = setup({}, CANDIDATES.slice(0, 1))
     const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])
     files.set('photos/big.jpg', jpeg)
     await tg.photo(ME, [{ fileId: 'small', width: 90, size: 1000 }, { fileId: 'big', width: 1280, size: 7 }], 'p. 12')
     expect(tg.calls.find((c) => c.method === 'getFile')!.payload.file_id).toBe('big')
-    const content = ai.calls[0]!.messages[0]!.content as any[]
-    expect(content[0]).toEqual({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: Buffer.from(jpeg).toString('base64') } })
-    expect(content[1].text).toMatch(/^Caption: p\. 12\n/)
-    expect(ai.calls[0]!.system).toMatch(/in the image/)
+    const content = ai.calls[0]!.input[0]!.content
+    expect(content[0]).toEqual({ type: 'input_image', detail: 'high', image_url: `data:image/jpeg;base64,${Buffer.from(jpeg).toString('base64')}` })
+    expect(content[1]).toMatchObject({ type: 'input_text', text: expect.stringMatching(/^Caption: p\. 12\n/) })
+    expect(ai.calls[0]!.instructions).toMatch(/in the image/)
     expect(tg.last()!.text).toBe('Found 1 word worth learning — tap to pick, then ➕ Add selected:\n1. <b>tenacious</b> — упорный')
 
     // Image files too; other documents are ignored.
     files.set('photos/shot.jpg', jpeg)
     await tg.document(ME, { fileId: 'shot', mime: 'image/png', size: 7 })
-    expect((ai.calls[1]!.messages[0]!.content as any[])[0].source.media_type).toBe('image/png')
+    expect(ai.calls[1]!.input[0]!.content[0]).toEqual({ type: 'input_image', detail: 'high', image_url: `data:image/png;base64,${Buffer.from(jpeg).toString('base64')}` })
     const n = tg.calls.length
     await tg.document(ME, { fileId: 'doc', mime: 'application/pdf', size: 7 })
     expect(tg.calls.length).toBe(n)

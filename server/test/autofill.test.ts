@@ -1,47 +1,44 @@
-import Anthropic from '@anthropic-ai/sdk'
-import type { BetaMessage, MessageCreateParamsNonStreaming } from '@anthropic-ai/sdk/resources/beta/messages/messages'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { autofill, FALLBACK_BETA, type AutofillClient } from '../src/autofill.ts'
+import { autofill, AutofillHttpError, AutofillTimeoutError, DEFAULT_OPENAI_MODEL, type ResponsesReply } from '../src/autofill.ts'
+import { loadConfig } from '../src/config.ts'
 import { defaultDeck } from '../src/repo.ts'
-import { addWord, listen, makeCtx, send, type TestCtx } from './helpers.ts'
+import { addWord, fakeOpenAI, listen, makeCtx, openaiReply, send, type TestCtx } from './helpers.ts'
 
 const sense = (over: object = {}) => ({
   term: 'to frown', pos: 'verb', translations: ['хмуриться', 'насупиться'], ipa: '/fraʊn/',
   examples: [{ text: 'She frowned at him.', translation: 'Она нахмурилась.' }], note: 'frown at smb', cefr: 'B2', ...over,
 })
 
-function message(body: unknown, over: Partial<BetaMessage> = {}): BetaMessage {
-  return {
-    id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', stop_reason: 'end_turn', stop_sequence: null, stop_details: null,
-    content: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'text', text: typeof body === 'string' ? body : JSON.stringify(body), citations: null }],
+function message(body: unknown, over: Partial<ResponsesReply> = {}): ResponsesReply {
+  return openaiReply(body, {
+    output: [
+      { type: 'reasoning' },
+      { type: 'message', content: [{ type: 'output_text', text: typeof body === 'string' ? body : JSON.stringify(body) }] },
+    ],
     usage: { input_tokens: 300, output_tokens: 120 },
     ...over,
-  } as unknown as BetaMessage
-}
-
-// Records requests and answers with whatever `reply` returns (or throws).
-function fake(reply: (body: MessageCreateParamsNonStreaming) => BetaMessage | Promise<BetaMessage>) {
-  const calls: MessageCreateParamsNonStreaming[] = []
-  const client: AutofillClient = { beta: { messages: { create: async (body) => (calls.push(body), reply(body)) } } }
-  return { client, calls }
+  })
 }
 
 const run = (ctx: TestCtx, term = 'frowned', hint?: string) => autofill(ctx, ctx.user, defaultDeck(ctx.db, ctx.user.id, ctx.now()), { term, hint })
 
 describe('autofill', () => {
-  it('asks Claude with structured outputs, low effort and the server-side fallback, and normalises the draft', async () => {
-    const { client, calls } = fake(() => message({ draft: sense(), alternatives: [sense({ term: 'frown', pos: 'noun', translations: ['хмурый взгляд'], cefr: 'Z9' }), sense()] }))
+  it('asks OpenAI Responses with strict JSON schema, low effort and store: false, and normalises the draft', async () => {
+    const { client, calls } = fakeOpenAI(() => message({ draft: sense(), alternatives: [sense({ term: 'frown', pos: 'noun', translations: ['хмурый взгляд'], cefr: 'Z9' }), sense()] }))
     const ctx = makeCtx({}, undefined, client)
     const existing = addWord(ctx, 'frown', { pos: 'verb' })
     const r = await run(ctx, 'frowned', 'the facial expression')
     const body = calls[0]!
     expect(body).toMatchObject({
-      model: 'claude-opus-5-5', betas: [FALLBACK_BETA], fallbacks: 'default',
-      output_config: { effort: 'low', format: { type: 'json_schema' } },
-      messages: [{ role: 'user', content: 'Term: frowned\nHint: the facial expression' }],
+      model: DEFAULT_OPENAI_MODEL,
+      reasoning: { effort: 'low' },
+      store: false,
+      service_tier: 'default',
+      text: { format: { type: 'json_schema', name: 'autofill', strict: true } },
+      input: [{ role: 'user', content: [{ type: 'input_text', text: 'Term: frowned\nHint: the facial expression' }] }],
     })
-    expect(body.system).toMatch(/General American/)
-    expect(body.max_tokens).toBeGreaterThanOrEqual(4000)
+    expect(body.instructions).toMatch(/General American/)
+    expect(body.max_output_tokens).toBeGreaterThanOrEqual(4000)
     expect(r.draft).toEqual({ term: 'to frown', pos: 'verb', translations: ['хмуриться', 'насупиться'], ipa: 'fraʊn', examples: [{ text: 'She frowned at him.', translation: 'Она нахмурилась.' }], note: 'frown at smb', cefr: 'B2' })
     // Alternatives: other senses only, invalid CEFR dropped.
     expect(r.alternatives).toEqual([{ term: 'frown', pos: 'noun', translations: ['хмурый взгляд'], ipa: 'fraʊn', examples: [{ text: 'She frowned at him.', translation: 'Она нахмурилась.' }], note: 'frown at smb', cefr: null }])
@@ -50,27 +47,37 @@ describe('autofill', () => {
     expect(ctx.db.prepare('SELECT calls, input_tokens, output_tokens FROM autofill_usage').get()).toEqual({ calls: 1, input_tokens: 300, output_tokens: 120 })
   })
 
-  it('reports refusals, cut-off and malformed answers, timeouts and the daily limit', async () => {
-    let next: () => BetaMessage = () => message({ draft: sense(), alternatives: [] })
-    const { client } = fake(() => next())
-    const ctx = makeCtx({ AUTOFILL_DAILY_LIMIT: '5' }, undefined, client)
-    next = () => message('', { stop_reason: 'refusal', stop_details: { category: 'general_harms', explanation: null } as never })
-    await expect(run(ctx)).rejects.toMatchObject({ status: 422, body: { category: 'general_harms' } })
-    next = () => message('{"draft":', { stop_reason: 'max_tokens' })
+  it('reports refusals, cut-off and malformed answers, rate limits, timeouts and the daily limit', async () => {
+    let next: () => ResponsesReply = () => message({ draft: sense(), alternatives: [] })
+    const { client } = fakeOpenAI(() => next())
+    const ctx = makeCtx({ AUTOFILL_DAILY_LIMIT: '6' }, undefined, client)
+    next = () => message('', { output: [{ type: 'message', content: [{ type: 'refusal', refusal: 'safety_policy' }] }] })
+    await expect(run(ctx)).rejects.toMatchObject({ status: 422, body: { category: 'safety_policy' } })
+    next = () => message('{"draft":', { status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' } })
     await expect(run(ctx)).rejects.toMatchObject({ status: 502, message: expect.stringMatching(/cut off/) })
     next = () => message('not json')
     await expect(run(ctx)).rejects.toMatchObject({ status: 502, message: expect.stringMatching(/malformed/) })
     next = () => {
-      throw new Anthropic.APIConnectionTimeoutError()
+      throw new AutofillHttpError(429)
+    }
+    await expect(run(ctx)).rejects.toMatchObject({ status: 503, message: expect.stringMatching(/busy/) })
+    next = () => {
+      throw new AutofillTimeoutError()
     }
     await expect(run(ctx)).rejects.toMatchObject({ status: 504 })
     next = () => message({ draft: sense(), alternatives: [] })
     await expect(run(ctx)).resolves.toMatchObject({ draft: { term: 'to frown' } })
-    // Five attempts today, failures included.
-    await expect(run(ctx)).rejects.toMatchObject({ status: 429, body: { limit: 5 } })
+    // Six attempts today, failures included.
+    await expect(run(ctx)).rejects.toMatchObject({ status: 429, body: { limit: 6 } })
     // A new study day resets the budget.
     ctx.clock.t = new Date('2026-10-22T09:00:00Z')
     await expect(run(ctx)).resolves.toBeTruthy()
+  })
+
+  it('accepts OPENAI_API_KEY and OPENAI_TOKEN in config', () => {
+    expect(loadConfig({ APP_ORIGIN: 'http://localhost:9', OPENAI_API_KEY: 'sk-a' }, []).openaiApiKey).toBe('sk-a')
+    expect(loadConfig({ APP_ORIGIN: 'http://localhost:9', OPENAI_TOKEN: 'sk-b' }, []).openaiApiKey).toBe('sk-b')
+    expect(loadConfig({ APP_ORIGIN: 'http://localhost:9' }, []).openaiModel).toBe(DEFAULT_OPENAI_MODEL)
   })
 })
 
@@ -84,7 +91,7 @@ describe('words REST API', () => {
   }
 
   beforeAll(async () => {
-    const { client } = fake(() => message({ draft: sense(), alternatives: [] }))
+    const { client } = fakeOpenAI(() => message({ draft: sense(), alternatives: [] }))
     ctx = makeCtx({ DEV: '1', OWNER_TELEGRAM_ID: '1001' }, '2026-10-21T09:00:00Z', client)
     const s = await listen(ctx)
     url = s.url
@@ -171,7 +178,7 @@ describe('words REST API', () => {
 })
 
 describe('autofill off', () => {
-  it('is 503 without ANTHROPIC_API_KEY', async () => {
+  it('is 503 without OPENAI_API_KEY and no dictionary entry', async () => {
     const ctx = makeCtx({ DEV: '1', OWNER_TELEGRAM_ID: '1001' })
     ctx.autofill = undefined
     const s = await listen(ctx)

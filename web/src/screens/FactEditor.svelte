@@ -493,7 +493,7 @@
                   {:else if e.type === 'choose'}
                     <div class="exans">{e.answer}<span class="faint-n"> · of {(e.options ?? []).join(' · ')}</span></div>
                   {:else if e.type === 'write'}
-                    <div class="exans">Graded by Claude{#if e.rubric}<span class="faint-n"> · {e.rubric}</span>{/if}</div>
+                    <div class="exans">Graded by ChatGPT{#if e.rubric}<span class="faint-n"> · {e.rubric}</span>{/if}</div>
                   {:else}
                     <div class="exans">→ {e.answer}{#if e.accepted.length}<span class="faint-n"> · {e.accepted.join(' · ')}</span>{/if}<span class="faint-n"> · typed (legacy)</span></div>
                   {/if}

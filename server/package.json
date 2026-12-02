@@ -12,7 +12,6 @@
     "check": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "0.137.0",
     "@modelcontextprotocol/sdk": "1.32.1",
     "@open-spaced-repetition/binding": "0.5.0",
     "@recall/core": "*",

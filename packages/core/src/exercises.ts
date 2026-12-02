@@ -5,7 +5,7 @@
 // - typed (gap, fix, rewrite, legacy): graded strictly — no typo tolerance —
 //   but forgiving about case, spacing, quotes, punctuation and contractions.
 // Plus `write`: a task to write one's own sentence with the rule, graded by
-// Claude on the server (POST /api/exercises/:id/grade) — no answer, no options.
+// ChatGPT on the server (POST /api/exercises/:id/grade) — no answer, no options.
 
 export type ExerciseType = 'choose' | 'spot' | 'gap' | 'fix' | 'rewrite' | 'write'
 export const EXERCISE_TYPES: readonly ExerciseType[] = ['choose', 'spot', 'gap', 'fix', 'rewrite', 'write']
@@ -13,7 +13,7 @@ export const TAP_TYPES: readonly ExerciseType[] = ['choose', 'spot']
 export const isTapType = (t: ExerciseType) => t === 'choose' || t === 'spot'
 export const isWriteType = (t: ExerciseType) => t === 'write'
 
-// Claude's verdict on a written sentence: score 0 wrong, 1 usable with fixes,
+// The grader's verdict on a written sentence: score 0 wrong, 1 usable with fixes,
 // 2 right (`correct` = score 2); `corrected` is the sentence with minimal
 // fixes (the same when right), `explain` one or two sentences in Russian.
 export interface WriteGrade {

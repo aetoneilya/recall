@@ -5,6 +5,7 @@ import type {
   Dashboard,
   DeckPatch,
   DeckWithCounts,
+  DictionaryResponse,
   ExerciseInfo,
   MergeResult,
   ReviewOptions,
@@ -209,6 +210,8 @@ export function createApi(opts: ApiOptions = {}) {
       return { words, total: typeof data.total === 'number' ? data.total : words.length }
     },
     word: (id: string) => get<WordDetail>(`/api/words/${enc(id)}`),
+    dictionary: (q: string, deckId?: string, limit = 8, signal?: AbortSignal) =>
+      request<DictionaryResponse>('GET', `/api/dictionary?q=${enc(q)}&limit=${limit}${deckId ? `&deck=${enc(deckId)}` : ''}`, undefined, { signal }),
     autofill: (term: string, hint?: string, deckId?: string, signal?: AbortSignal) =>
       post<AutofillResult>('/api/words/autofill', { term, ...(hint ? { hint } : {}), ...(deckId ? { deckId } : {}) }, { signal }),
     // A duplicate is HttpError 409 with data.existing: the word already in the deck.
@@ -231,7 +234,7 @@ export function createApi(opts: ApiOptions = {}) {
     // A practice run: cards that don't change the schedule when rated.
     practice: async (q: { deck: string } | { fact: string }, limit = 20) =>
       list<QueueItem>(await get<unknown>('deck' in q ? `/api/practice?deck=${enc(q.deck)}&limit=${limit}` : `/api/practice?fact=${enc(q.fact)}`), 'items').map(normalizeItem),
-    // A written sentence graded by Claude (online only).
+    // A written sentence graded by ChatGPT (online only).
     grade: (exerciseId: string, text: string) => post<WriteGrade>(`/api/exercises/${enc(exerciseId)}/grade`, { text }),
     // A tag and everything under it, across a deck's words and facts.
     // merged: the target was already in use, so renaming back can't undo it.

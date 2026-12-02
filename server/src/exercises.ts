@@ -3,7 +3,7 @@
 // them, picked when the queue is built; how each went comes back with the
 // review (ReviewInput.exercises) and is kept per log (exercise_attempts).
 // Ownership is the fact's: every function takes the acting user's id.
-// Write items (the learner's own sentence, graded by Claude) never make a
+// Write items (the learner's own sentence, graded by ChatGPT) never make a
 // pool on their own: they join a review only where grading works.
 import {
   cleanExercise, exerciseKey, EXERCISE_TYPES, isTapType, isWriteType,
@@ -287,7 +287,7 @@ export function seededRandom(seed: string): () => number {
 // This review's items for every fact given (fact id → seed) that has a pool
 // to review from. The seed (card, study day, reps: `reviewSeed`) makes the
 // pick stable: a refetch shows the same items until the card is rated.
-// `grading`: write items can be graded on this server (Claude configured).
+// `grading`: write items can be graded on this server (OpenAI configured).
 export function exercisesForQueue(db: Db, seeds: Map<string, string>, grading = false): Map<string, ExerciseItem[]> {
   const out = new Map<string, ExerciseItem[]>()
   for (const [factId, all] of activePools(db, [...seeds.keys()])) {

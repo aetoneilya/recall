@@ -24,10 +24,10 @@ export interface Config {
   backupDir: string | null
   // en-freq.tsv, vocab-test.json, vocab-scale.json; missing files only turn features off.
   dataDir: string
-  // ✨ autofill; off (503) without a key.
-  anthropicApiKey: string | null
-  claudeModel: string
-  // Claude calls per user per study day: ✨ autofill, words added through the bot, word extraction.
+  // ✨ autofill (OpenAI Responses API); falls back to the offline dictionary without a key.
+  openaiApiKey: string | null
+  openaiModel: string
+  // OpenAI calls per user per study day: ✨ autofill, words added through the bot, word extraction, write grading, exercise top-ups.
   autofillDailyLimit: number
   // FSRS weights are trained on a user's history once they have this many usable reviews.
   fsrsMinReviews: number
@@ -71,8 +71,8 @@ export function loadConfig(env: Env = process.env, argv: string[] = process.argv
     staticDir: env.STATIC_DIR || null,
     backupDir: env.BACKUP_DIR === 'off' ? null : env.BACKUP_DIR || (dev ? null : path.join(path.dirname(dbPath), 'backups')),
     dataDir: env.DATA_DIR || DEFAULT_DATA_DIR,
-    anthropicApiKey: env.ANTHROPIC_API_KEY || null,
-    claudeModel: env.CLAUDE_MODEL || 'claude-opus-5-5',
+    openaiApiKey: env.OPENAI_API_KEY || env.OPENAI_TOKEN || null,
+    openaiModel: env.OPENAI_MODEL || 'gpt-5.4-mini',
     autofillDailyLimit: int(env.AUTOFILL_DAILY_LIMIT, 200, 'AUTOFILL_DAILY_LIMIT'),
     fsrsMinReviews: Math.max(1, int(env.FSRS_MIN_REVIEWS, 1000, 'FSRS_MIN_REVIEWS')),
   }

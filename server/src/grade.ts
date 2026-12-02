@@ -1,9 +1,9 @@
 // Grading a write item: the learner wrote their own sentence for a rule's
-// task; Claude says whether it is grammatical and uses the rule as asked,
+// task; OpenAI says whether it is grammatical and uses the rule as asked,
 // and gives the sentence back with minimal fixes. One structured call on the
 // user's autofill budget (autofill.structuredCall: same client, model,
-// effort, fallback, timeout, daily limit and usage counter). Nothing is
-// stored: the outcome comes back with the review like any item's attempt.
+// effort, timeout, daily limit and usage counter). Nothing is stored: the
+// outcome comes back with the review like any item's attempt.
 import { isWriteType, type ExerciseType, type WriteGrade } from '@recall/core'
 import { autofillClient, structuredCall } from './autofill.ts'
 import type { AppContext } from './context.ts'
@@ -76,7 +76,7 @@ export async function gradeWrite(ctx: AppContext, user: User, exerciseId: string
     system: GRADE_SYSTEM,
     content: gradePrompt(fact, { prompt: ex.prompt, rubric: ex.rubric }, text),
     schema: GRADE_SCHEMA,
-    refusal: 'Claude declined to grade this sentence',
+    refusal: 'ChatGPT declined to grade this sentence',
   })
   return toGrade(parsed, text)
 }

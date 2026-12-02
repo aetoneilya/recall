@@ -141,4 +141,11 @@ describe('api client', () => {
     expect(JSON.parse(String(calls[0].init.body))).toEqual({ term: 'bank' })
     expect(JSON.parse(String(calls[1].init.body))).toEqual({ term: 'bank', hint: 'river' })
   })
+
+  it('queries the offline dictionary with encoded query and optional deck', async () => {
+    const { f, calls } = recorder(() => json({ available: true, entries: [] }))
+    const api = createApi({ fetch: f })
+    await api.dictionary('хмуриться', 'dk_1', 6)
+    expect(calls[0].url).toBe(`/api/dictionary?q=${encodeURIComponent('хмуриться')}&limit=6&deck=dk_1`)
+  })
 })

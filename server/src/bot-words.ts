@@ -6,7 +6,7 @@
 //   "word — перевод" (no target-language sentence) → the right side is a hint;
 //   several such lines (≤ 20) → each autofilled in turn, one progress message,
 //     then a list with ✏️ Open in app and ✖ per word;
-//   anything else (prose, a paragraph) or a photo / image file → Claude picks
+//   anything else (prose, a paragraph) or a photo / image file → ChatGPT picks
 //     up to 12 words likely new to this learner, shown as toggles + ➕ Add selected.
 // Buttons carry `<kind>:<action>:<draft id>[:<index>]`; the draft (drafts.ts)
 // holds the rest and must belong to the presser. Work runs in a per-user
@@ -167,7 +167,7 @@ export function failureReason(e: unknown): string {
   if (e instanceof HttpError) {
     if (e.status === 503 && /not configured/.test(e.message)) return 'autofill is off on this server'
     if (e.status === 429) return 'daily autofill limit reached'
-    if (e.status === 422) return 'Claude declined'
+    if (e.status === 422) return 'ChatGPT declined'
     if (e.status === 504) return 'autofill timed out'
     if (e.status === 400) return e.message
   }
@@ -447,7 +447,7 @@ export function installWordHandlers(bot: Bot, ctx: AppContext, opts: WordBotOpti
       await c.reply('This image is too large — send it as a photo, not a file.')
       return
     }
-    // Only in memory: the image goes to Claude and is dropped.
+    // Only in memory: the image goes to OpenAI and is dropped.
     await extract(c, user, { kind: 'image', data, mediaType, ...(caption ? { caption } : {}) })
   }
 

@@ -46,7 +46,11 @@ function inflections(w: string): string[] {
     const stem = w.slice(0, -1)
     for (const s of ['ies', 'ied', 'ier', 'iest']) out.add(stem + s)
   }
-  if (/e$/.test(w)) out.add(`${w.slice(0, -1)}ing`)
+  if (/e$/.test(w)) {
+    out.add(`${w.slice(0, -1)}ing`)
+    out.add(`${w}r`)
+    out.add(`${w}st`)
+  }
   if (/[^aeiou][aeiou][^aeiouwxy]$/.test(w)) {
     const last = w.at(-1)!
     for (const s of ['ed', 'ing', 'er', 'est']) out.add(w + last + s)
@@ -68,15 +72,43 @@ function termWords(term: string): string[] {
   return t ? t.split(' ') : []
 }
 
-// Replaces the term (in any of its simple inflected forms) in the example
-// with "___", case-insensitively. null when the term isn't found.
-export function blankTerm(example: string, term: string): string | null {
+// Short object pronouns that split separable phrasal verbs ("ripped us off").
+const SPLIT_OBJECT = "(?:me|you|him|her|it|us|them|myself|yourself|himself|herself|itself|ourselves|themselves|this|that)"
+
+// Extra surface forms of the leading verb from an irregular-verbs entry
+// ("blew up" → "blew", "made" → "made").
+function irregularHeads(forms?: VerbForms | null): string[] {
+  if (!forms) return []
+  const out = new Set<string>()
+  for (const f of [...forms.past, ...forms.participle]) {
+    const head = f.trim().toLowerCase().split(/\s+/)[0]
+    if (head) out.add(head)
+  }
+  return [...out]
+}
+
+// Replaces the term (in any of its simple inflected forms, plus optional
+// irregular verb forms) in the example with "___", case-insensitively. Also
+// blanks separable phrasal verbs split by a pronoun ("ripped us off" → "___ us ___").
+// null when the term isn't found.
+export function blankTerm(example: string, term: string, forms?: VerbForms | null): string | null {
   const words = termWords(term)
   if (!words.length) return null
-  const parts = words.map((w) => (PLACEHOLDER.test(w) ? "[\\p{L}']+" : `(?:${inflections(w).map(esc).join('|')})`))
+  const extra = irregularHeads(forms)
+  const wordRe = (w: string, idx: number) => {
+    if (PLACEHOLDER.test(w)) return "[\\p{L}']+"
+    const alts = idx === 0 && extra.length ? [...new Set([...inflections(w), ...extra])].sort((a, b) => b.length - a.length) : inflections(w)
+    return `(?:${alts.map(esc).join('|')})`
+  }
+  const parts = words.map(wordRe)
   const re = new RegExp(`(?<![\\p{L}'])${parts.join("[\\s-]+")}(?![\\p{L}])`, 'iu')
-  if (!re.test(example)) return null
-  return example.replace(new RegExp(re.source, 'giu'), '___')
+  if (re.test(example)) return example.replace(new RegExp(re.source, 'giu'), '___')
+  if (words.length >= 2) {
+    const rest = parts.slice(1).join("[\\s-]+")
+    const splitRe = new RegExp(`(?<![\\p{L}'])(${parts[0]})([\\s-]+${SPLIT_OBJECT}[\\s-]+)(${rest})(?![\\p{L}])`, 'iu')
+    if (splitRe.test(example)) return example.replace(new RegExp(splitRe.source, 'giu'), '___$2___')
+  }
+  return null
 }
 
 // One side of a card. Fields that don't apply to the side are null / [].
@@ -101,7 +133,7 @@ const side = (s: Partial<FaceSide>): FaceSide => ({
   term: null, ipa: null, posLabel: null, translations: [], example: null, exampleTranslation: null, note: null, ...s,
 })
 
-type FaceWord = Pick<Word, 'term' | 'pos' | 'translations' | 'ipa' | 'examples' | 'note'>
+type FaceWord = Pick<Word, 'term' | 'pos' | 'translations' | 'ipa' | 'examples' | 'note' | 'forms'>
 
 // forward (recognition): term + IPA → translations, first example, note.
 // reverse (production): translations + the first example with the term
@@ -117,7 +149,7 @@ export function wordFace(word: FaceWord, direction: Direction): WordFace {
       back: side({ translations: word.translations, example: ex?.text ?? null, exampleTranslation: ex?.translation ?? null, note: word.note }),
     }
   }
-  const blanked = ex ? blankTerm(ex.text, word.term) : null
+  const blanked = ex ? blankTerm(ex.text, word.term, word.forms) : null
   return {
     direction,
     front: side({

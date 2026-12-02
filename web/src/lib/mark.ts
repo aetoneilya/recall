@@ -1,4 +1,4 @@
-import { blankTerm } from '@recall/core'
+import { blankTerm, type VerbForms } from '@recall/core'
 
 export interface Piece {
   text: string
@@ -9,8 +9,8 @@ export interface Piece {
 // Splits an example around the occurrences of its term, using the same
 // matcher that blanks the term on the reverse card: "She frowned at him." →
 // She | frowned (hit) | at him.
-export function markTerm(example: string, term: string): Piece[] {
-  const blanked = blankTerm(example, term)
+export function markTerm(example: string, term: string, forms?: VerbForms | null): Piece[] {
+  const blanked = blankTerm(example, term, forms)
   if (!blanked) return [{ text: example, hit: false }]
   const literals = blanked.split('___')
   const out: Piece[] = []

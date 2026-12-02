@@ -1,11 +1,10 @@
-// Picking words to learn from a pasted paragraph or a photo of a page: Claude
+// Picking words to learn from a pasted paragraph or a photo of a page: OpenAI
 // reads the text (vision for photos) and proposes lemmas this learner likely
 // doesn't know, each with the sentence it appeared in. The server then drops
 // words already in the deck and very frequent ones below the learner's
 // estimated known band (en-freq.tsv ranks). One call on the autofill budget.
-import type { BetaContentBlockParam } from '@anthropic-ai/sdk/resources/beta/messages/messages'
 import { normalizeTerm, PARTS_OF_SPEECH, type Deck, type PartOfSpeech } from '@recall/core'
-import { structuredCall } from './autofill.ts'
+import { structuredCall, type InputContent } from './autofill.ts'
 import type { AppContext } from './context.ts'
 import type { Db } from './db.ts'
 import { lexiconOf, termTokens, type Lexicon } from './lexicon.ts'
@@ -18,10 +17,10 @@ export const MAX_CANDIDATES = 12
 export const DEFAULT_KNOWN_BELOW = 2000
 // A band counts as known when this share of its lemmas is (test or app).
 const KNOWN_SHARE = 0.8
-// Claude's image limit is 5 MB of base64.
+// ~5 MB once base64-encoded.
 export const MAX_IMAGE_BYTES = 3_750_000
 const MAX_TEXT = 4000
-// Deck terms passed to Claude to skip (the server filters them anyway).
+// Deck terms passed to the model to skip (the server filters them anyway).
 const MAX_DECK_TERMS = 600
 
 export type ImageType = 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp'
@@ -148,7 +147,7 @@ export async function extractCandidates(ctx: AppContext, user: User, deck: Deck,
   const level = learnerLevel(ctx.db, user.id, lex, ctx.now(), deck.id)
   const { known, recent } = deckTerms(ctx.db, user.id, deck.id, lex)
   const skip = recent.length ? `\n\nAlready in the learner's deck (skip): ${recent.join(', ')}` : ''
-  let content: string | BetaContentBlockParam[]
+  let content: string | InputContent[]
   if (src.kind === 'text') {
     const text = src.text.trim().slice(0, MAX_TEXT)
     if (!text) throw new HttpError(400, 'text is empty')
@@ -156,8 +155,8 @@ export async function extractCandidates(ctx: AppContext, user: User, deck: Deck,
   } else {
     if (src.data.byteLength > MAX_IMAGE_BYTES) throw new HttpError(413, 'image is too large')
     content = [
-      { type: 'image', source: { type: 'base64', media_type: src.mediaType, data: Buffer.from(src.data).toString('base64') } },
-      { type: 'text', text: `${src.caption?.trim() ? `Caption: ${src.caption.trim().slice(0, 500)}\n` : ''}Pick the words from the text in this image.${skip}` },
+      { type: 'input_image', detail: 'high', image_url: `data:${src.mediaType};base64,${Buffer.from(src.data).toString('base64')}` },
+      { type: 'input_text', text: `${src.caption?.trim() ? `Caption: ${src.caption.trim().slice(0, 500)}\n` : ''}Pick the words from the text in this image.${skip}` },
     ]
   }
   const parsed = await structuredCall(ctx, user, {

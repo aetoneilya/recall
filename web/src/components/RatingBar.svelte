@@ -62,23 +62,26 @@
   .bar {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
+    gap: 7px;
   }
   .rate {
     --c: var(--text);
     --cb: var(--surface);
-    height: 66px;
-    border-radius: 18px;
+    height: 64px;
+    border-radius: var(--radius-btn);
+    border: 1px solid color-mix(in srgb, var(--c) 24%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 14%, transparent);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
+    gap: 3px;
     color: var(--c);
     background: var(--cb);
     transition:
       transform var(--t-press) var(--ease-out),
-      background-color var(--t-fast) ease;
+      background-color var(--t-fast) ease,
+      border-color var(--t-fast) ease;
   }
   .rate:active {
     transform: scale(0.95);
@@ -87,6 +90,7 @@
   .rate.lean {
     transform: scale(1.04);
     background: color-mix(in srgb, var(--c) 20%, var(--cb));
+    border-color: color-mix(in srgb, var(--c) 45%, transparent);
   }
   .rate.suggested {
     background: color-mix(in srgb, var(--c) 14%, var(--cb));
@@ -98,14 +102,14 @@
     opacity: 0.7;
   }
   .name {
-    font-size: 16px;
+    font-size: 15.5px;
     font-weight: 650;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
   }
   .ivl {
-    font-size: 13px;
-    font-weight: 500;
+    font: 500 12px/1.2 var(--mono);
     font-variant-numeric: tabular-nums;
+    opacity: 0.88;
   }
   .again {
     --c: var(--again);

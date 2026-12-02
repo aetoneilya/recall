@@ -1,44 +1,52 @@
-/* Tokens: see web/DESIGN.md. Telegram overrides --bg, --surface, --text,
-   --muted, --accent, --accent-text and --link inline on :root; everything
-   derived from them (soft fills, rings) follows automatically. */
+/* Tokens: see web/DESIGN.md. Four curated visual styles (atelier default,
+   lexicon, swiss, botanical) in light and dark. Telegram overrides --bg,
+   --surface, --text, --muted, --accent, --accent-text and --link inline on
+   :root; derived borders, soft fills and rings follow automatically. */
 :root {
-  --bg: #f4f3ef;
-  --surface: #ffffff;
-  --surface-2: #ebeae5;
-  --text: #1b1b1d;
-  --muted: #68686e;
-  --faint: #8c8c92;
-  --border: rgba(0, 0, 0, 0.08);
-  --hairline: rgba(0, 0, 0, 0.12);
-  --accent: #36559a;
-  --accent-text: #ffffff;
-  --link: #36559a;
-  --shadow: 0 1px 2px rgba(30, 28, 20, 0.05), 0 8px 28px -6px rgba(30, 28, 20, 0.1);
-  --shadow-lift: 0 2px 4px rgba(30, 28, 20, 0.06), 0 16px 40px -8px rgba(30, 28, 20, 0.18);
+  /* Atelier (Conductor-inspired warm limestone & espresso ink) */
+  --bg: #f4f2ed;
+  --surface: #fcfbf9;
+  --surface-2: #eae6df;
+  --text: #1f1c19;
+  --muted: #6b645c;
+  --faint: #8f877e;
+  --accent: #26221e;
+  --accent-text: #fcfbf9;
+  --mark: #9a4822;
+  --link: #8c411e;
+  --shadow: 0 1px 2px rgba(28, 22, 16, 0.05), 0 10px 28px -8px rgba(28, 22, 16, 0.11);
+  --shadow-lift: 0 3px 8px rgba(28, 22, 16, 0.08), 0 20px 44px -10px rgba(28, 22, 16, 0.2);
 
-  /* Rating semantics. Text colours hold 4.5:1 on their own -bg. */
-  --again: #b3362d;
-  --hard: #8f5c0c;
-  --good: #1d7046;
-  --easy: #2b5fae;
-  --again-bg: #f8e5e2;
-  --hard-bg: #f5ecd9;
-  --good-bg: #dff0e5;
-  --easy-bg: #e1eaf7;
+  /* Rating semantics. Text colours hold ≥4.8:1 on their own -bg. */
+  --again: #b3332b;
+  --hard: #8c570c;
+  --good: #1c6d45;
+  --easy: #2758a6;
+  --again-bg: #f9e6e4;
+  --hard-bg: #f6edda;
+  --good-bg: #e0f1e7;
+  --easy-bg: #e2ecf8;
 
-  --c-new: #2b5fae;
-  --c-learn: #b3362d;
-  --c-review: #1d7046;
-  --c-suspended: #a3a3a8;
+  --c-new: #2758a6;
+  --c-learn: #b3332b;
+  --c-review: #1c6d45;
+  --c-suspended: #9e9890;
 
-  --code-bg: #f2f1ec;
-  --accent-soft: color-mix(in srgb, var(--accent) 13%, var(--surface));
-  --accent-ring: color-mix(in srgb, var(--accent) 28%, transparent);
+  /* Derived structure & highlights */
+  --border: color-mix(in srgb, var(--text) 11%, transparent);
+  --border-strong: color-mix(in srgb, var(--text) 18%, transparent);
+  --hairline: color-mix(in srgb, var(--text) 12%, transparent);
+  --code-bg: color-mix(in srgb, var(--text) 4.5%, var(--surface));
+  --accent-soft: color-mix(in srgb, var(--accent) 11%, var(--surface));
+  --accent-ring: color-mix(in srgb, var(--accent) 26%, transparent);
+  --mark-soft: color-mix(in srgb, var(--mark) 12%, var(--surface));
+  --mark-ring: color-mix(in srgb, var(--mark) 32%, transparent);
 
   /* Shape */
-  --radius: 20px;
-  --radius-m: 14px;
-  --radius-s: 10px;
+  --radius: 16px;
+  --radius-btn: 13px;
+  --radius-m: 12px;
+  --radius-s: 8px;
 
   /* Spacing: 4 · 8 · 12 · 16 · 24 · 32 */
   --s1: 4px;
@@ -48,9 +56,20 @@
   --s5: 24px;
   --s6: 32px;
 
-  /* Type */
+  /* Type: native platform sans, literary serif (New York / Charter), and mono */
   --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --font-serif: ui-serif, 'New York', Charter, 'Iowan Old Style', Georgia, serif;
+  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', system-ui, sans-serif;
   --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Card face character hooks */
+  --word-size: 35px;
+  --word-weight: 650;
+  --word-track: -0.028em;
+  --word-align: center;
+  --ctx-border: transparent;
+  --ctx-bg: transparent;
+  --rule-width: 100%;
 
   /* Motion (Emil Kowalski's curves) */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -60,8 +79,6 @@
   --t-fast: 180ms;
   --t-base: 240ms;
   --t-slow: 320ms;
-  /* Distances used by entrance keyframes; zeroed under reduced motion so
-     only the fades remain. */
   --rise: 10px;
   --shrink: 0.975;
   --push: 28px;
@@ -74,68 +91,215 @@
   color-scheme: light;
 }
 
+/* Style 2: Lexicon — warm vellum, plum-wine ink, serif headwords */
+:root[data-style='lexicon'] {
+  --bg: #f6f0e5;
+  --surface: #fffdf8;
+  --surface-2: #ebe3d3;
+  --text: #221c17;
+  --muted: #6d6256;
+  --faint: #96897a;
+  --accent: #6e2b4e;
+  --accent-text: #fffdf9;
+  --mark: #6e2b4e;
+  --link: #6e2b4e;
+  --font-display: var(--font-serif);
+  --radius: 18px;
+  --radius-btn: 13px;
+  --radius-m: 13px;
+  --word-size: 36px;
+  --word-weight: 500;
+  --word-track: -0.014em;
+  --rule-width: 84px;
+}
+
+/* Style 3: Swiss — cool studio paper, ultramarine accent, ruled top band */
+:root[data-style='swiss'] {
+  --bg: #eceef2;
+  --surface: #ffffff;
+  --surface-2: #e0e4ec;
+  --text: #111318;
+  --muted: #5a6170;
+  --faint: #858e9e;
+  --accent: #363ad4;
+  --accent-text: #ffffff;
+  --mark: #363ad4;
+  --link: #363ad4;
+  --radius: 12px;
+  --radius-btn: 9px;
+  --radius-m: 10px;
+  --radius-s: 6px;
+  --word-size: 34px;
+  --word-weight: 700;
+  --word-track: -0.034em;
+  --word-align: left;
+  --ctx-border: var(--border);
+  --ctx-bg: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
+}
+
+/* Style 4: Botanical — celadon sage paper, dusk-violet ink, soft organic corners */
+:root[data-style='botanical'] {
+  --bg: #edf1ec;
+  --surface: #fafbf9;
+  --surface-2: #dfe6dd;
+  --text: #17201b;
+  --muted: #59665e;
+  --faint: #839188;
+  --accent: #4c458c;
+  --accent-text: #faf9ff;
+  --mark: #4c458c;
+  --link: #4c458c;
+  --radius: 20px;
+  --radius-btn: 15px;
+  --radius-m: 14px;
+  --radius-s: 9px;
+  --word-size: 34px;
+  --word-weight: 600;
+  --word-track: -0.024em;
+}
+
+/* Dark mode — Atelier base + semantic ratings */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #131416;
-    --surface: #1e1f22;
-    --surface-2: #2b2c30;
-    --text: #ededef;
-    --muted: #9d9da3;
-    --faint: #75757b;
-    --border: rgba(255, 255, 255, 0.07);
-    --hairline: rgba(255, 255, 255, 0.1);
-    --accent: #8ea8e8;
-    --accent-text: #10131a;
-    --link: #9db4ee;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px -8px rgba(0, 0, 0, 0.45);
-    --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.35), 0 18px 44px -10px rgba(0, 0, 0, 0.6);
+    --bg: #141312;
+    --surface: #1d1c1a;
+    --surface-2: #282623;
+    --text: #edeae4;
+    --muted: #9e978e;
+    --faint: #736d65;
+    --accent: #ece8e1;
+    --accent-text: #161513;
+    --mark: #eb9870;
+    --link: #eb9870;
+    --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 32px -8px rgba(0, 0, 0, 0.55);
+    --shadow-lift: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 4px 10px rgba(0, 0, 0, 0.4), 0 20px 46px -10px rgba(0, 0, 0, 0.68);
     --again: #f28b82;
     --hard: #e6b866;
     --good: #74d29d;
     --easy: #88b2f2;
-    --again-bg: #3b2523;
-    --hard-bg: #382f1f;
-    --good-bg: #1f3529;
-    --easy-bg: #1f2c3f;
+    --again-bg: #362220;
+    --hard-bg: #342b1d;
+    --good-bg: #1d3227;
+    --easy-bg: #1d293b;
     --c-new: #88b2f2;
     --c-learn: #f28b82;
     --c-review: #74d29d;
-    --c-suspended: #6c6c72;
-    --code-bg: #26272b;
-    --accent-soft: color-mix(in srgb, var(--accent) 18%, var(--surface));
+    --c-suspended: #6f6961;
+    --accent-soft: color-mix(in srgb, var(--accent) 15%, var(--surface));
+    --mark-soft: color-mix(in srgb, var(--mark) 16%, var(--surface));
     color-scheme: dark;
+  }
+  :root[data-style='lexicon']:not([data-theme='light']) {
+    --bg: #161311;
+    --surface: #201c19;
+    --surface-2: #2c2621;
+    --text: #f1ebe1;
+    --muted: #a59a8d;
+    --faint: #756b60;
+    --accent: #dfa0c3;
+    --accent-text: #1d1218;
+    --mark: #dfa0c3;
+    --link: #dfa0c3;
+  }
+  :root[data-style='swiss']:not([data-theme='light']) {
+    --bg: #0e1014;
+    --surface: #161920;
+    --surface-2: #212631;
+    --text: #f0f2f7;
+    --muted: #939baa;
+    --faint: #666f80;
+    --accent: #8c92ff;
+    --accent-text: #0e1020;
+    --mark: #8c92ff;
+    --link: #9da2ff;
+  }
+  :root[data-style='botanical']:not([data-theme='light']) {
+    --bg: #111614;
+    --surface: #19201d;
+    --surface-2: #242e2a;
+    --text: #e8efeb;
+    --muted: #93a199;
+    --faint: #67756d;
+    --accent: #aca5f2;
+    --accent-text: #141224;
+    --mark: #aca5f2;
+    --link: #b8b2f5;
   }
 }
 
 :root[data-theme='dark'] {
-  --bg: #131416;
-  --surface: #1e1f22;
-  --surface-2: #2b2c30;
-  --text: #ededef;
-  --muted: #9d9da3;
-  --faint: #75757b;
-  --border: rgba(255, 255, 255, 0.07);
-  --hairline: rgba(255, 255, 255, 0.1);
-  --accent: #8ea8e8;
-  --accent-text: #10131a;
-  --link: #9db4ee;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px -8px rgba(0, 0, 0, 0.45);
-  --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.35), 0 18px 44px -10px rgba(0, 0, 0, 0.6);
+  --bg: #141312;
+  --surface: #1d1c1a;
+  --surface-2: #282623;
+  --text: #edeae4;
+  --muted: #9e978e;
+  --faint: #736d65;
+  --accent: #ece8e1;
+  --accent-text: #161513;
+  --mark: #eb9870;
+  --link: #eb9870;
+  --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 32px -8px rgba(0, 0, 0, 0.55);
+  --shadow-lift: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 4px 10px rgba(0, 0, 0, 0.4), 0 20px 46px -10px rgba(0, 0, 0, 0.68);
   --again: #f28b82;
   --hard: #e6b866;
   --good: #74d29d;
   --easy: #88b2f2;
-  --again-bg: #3b2523;
-  --hard-bg: #382f1f;
-  --good-bg: #1f3529;
-  --easy-bg: #1f2c3f;
+  --again-bg: #362220;
+  --hard-bg: #342b1d;
+  --good-bg: #1d3227;
+  --easy-bg: #1d293b;
   --c-new: #88b2f2;
   --c-learn: #f28b82;
   --c-review: #74d29d;
-  --c-suspended: #6c6c72;
-  --code-bg: #26272b;
-  --accent-soft: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  --c-suspended: #6f6961;
+  --accent-soft: color-mix(in srgb, var(--accent) 15%, var(--surface));
+  --mark-soft: color-mix(in srgb, var(--mark) 16%, var(--surface));
   color-scheme: dark;
+}
+
+:root[data-style='lexicon'][data-theme='dark'] {
+  --bg: #161311;
+  --surface: #201c19;
+  --surface-2: #2c2621;
+  --text: #f1ebe1;
+  --muted: #a59a8d;
+  --faint: #756b60;
+  --accent: #dfa0c3;
+  --accent-text: #1d1218;
+  --mark: #dfa0c3;
+  --link: #dfa0c3;
+}
+
+:root[data-style='swiss'][data-theme='dark'] {
+  --bg: #0e1014;
+  --surface: #161920;
+  --surface-2: #212631;
+  --text: #f0f2f7;
+  --muted: #939baa;
+  --faint: #666f80;
+  --accent: #8c92ff;
+  --accent-text: #0e1020;
+  --mark: #8c92ff;
+  --link: #9da2ff;
+}
+
+:root[data-style='botanical'][data-theme='dark'] {
+  --bg: #111614;
+  --surface: #19201d;
+  --surface-2: #242e2a;
+  --text: #e8efeb;
+  --muted: #93a199;
+  --faint: #67756d;
+  --accent: #aca5f2;
+  --accent-text: #141224;
+  --mark: #aca5f2;
+  --link: #b8b2f5;
+}
+
+/* Inside Telegram Mini App, button_color drives marks and derived surfaces. */
+:root[data-telegram] {
+  --mark: var(--accent);
+  --surface-2: color-mix(in srgb, var(--text) 7%, var(--bg));
 }
 
 /* Reduced motion keeps the fades and drops the travel. */
@@ -217,7 +381,7 @@ select {
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-m);
   padding: 11px 13px;
   width: 100%;
   outline: none;
@@ -288,6 +452,7 @@ a {
 }
 
 .screen-title h1 {
+  font-family: var(--font-display);
   font-size: 30px;
   line-height: 1.12;
   font-weight: 700;
@@ -301,19 +466,21 @@ a {
 }
 
 .section-label {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--muted);
-  margin: 28px 16px 8px;
+  margin: 26px 14px 8px;
 }
 
 .group {
   background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius-m);
   overflow: hidden;
 }
 
-/* Inset hairline separators, iOS grouped-list style. */
+/* Inset hairline separators inside grouped panels. */
 .group > * + * {
   position: relative;
 }
@@ -324,7 +491,7 @@ a {
   top: 0;
   left: 16px;
   right: 0;
-  border-top: 0.5px solid var(--hairline);
+  border-top: 1px solid var(--border);
   pointer-events: none;
 }
 
@@ -351,10 +518,11 @@ button.row:active {
   gap: 6px;
   min-height: 44px;
   padding: 0 18px;
-  border-radius: 12px;
+  border-radius: var(--radius-m);
   background: var(--surface-2);
+  border: 1px solid var(--border);
   font-weight: 600;
-  font-size: 16px;
+  font-size: 15.5px;
   letter-spacing: -0.005em;
   transition:
     transform var(--t-press) var(--ease-out),
@@ -365,6 +533,7 @@ button.row:active {
 .btn.primary {
   background: var(--accent);
   color: var(--accent-text);
+  border-color: transparent;
 }
 
 .btn.danger {
@@ -385,7 +554,7 @@ button.row:active {
   justify-content: center;
   width: 44px;
   height: 44px;
-  border-radius: 12px;
+  border-radius: var(--radius-m);
   color: var(--muted);
   flex: none;
   transition: opacity var(--t-fast) ease;
@@ -421,6 +590,7 @@ button.row:active {
 .empty strong {
   display: block;
   color: var(--text);
+  font-family: var(--font-display);
   font-size: 18px;
   font-weight: 600;
   margin-bottom: 4px;
@@ -433,25 +603,24 @@ button.row:active {
 .chip {
   display: inline-flex;
   align-items: center;
-  font-size: 12px;
-  line-height: 1;
+  font: 500 11.5px/1 var(--mono);
   padding: 4px 7px;
-  border-radius: 6px;
+  border-radius: 5px;
   background: var(--surface-2);
+  border: 1px solid var(--border);
   color: var(--muted);
   white-space: nowrap;
 }
 
-/* Notification count, iOS red regardless of theme. */
+/* Notification count, semantic red regardless of theme. */
 .badge {
   min-width: 20px;
   height: 20px;
   padding: 0 6px;
   border-radius: 10px;
-  background: #e5483d;
+  background: #d9382f;
   color: #fff;
-  font-size: 12px;
-  font-weight: 700;
+  font: 700 11.5px/1 var(--mono);
   font-variant-numeric: tabular-nums;
   display: inline-flex;
   align-items: center;

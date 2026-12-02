@@ -234,6 +234,7 @@
     display: flex;
     flex-direction: column;
     background: var(--surface);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     box-shadow: var(--shadow);
     overflow: hidden;
@@ -243,15 +244,18 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 6px;
-    padding: 16px 92px 0 var(--ctx-left, 20px);
+    gap: 4px 7px;
+    padding: 13px 92px 12px var(--ctx-left, 18px);
+    border-bottom: 1px solid var(--ctx-border, transparent);
+    background: var(--ctx-bg, transparent);
     font-size: 13px;
     line-height: 18px;
     color: var(--muted);
   }
   .deck {
     font-weight: 600;
-    letter-spacing: 0.01em;
+    color: var(--text);
+    letter-spacing: -0.005em;
   }
   .context.one {
     flex-wrap: nowrap;
@@ -274,14 +278,15 @@
   .steps {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
     margin-left: auto;
+    font: 600 11.5px/1 var(--mono);
     font-variant-numeric: tabular-nums;
   }
   .steps i {
-    width: 6px;
-    height: 6px;
-    border-radius: 3px;
+    width: 10px;
+    height: 4px;
+    border-radius: 2px;
     background: var(--surface-2);
   }
   .steps i.now {
@@ -317,20 +322,22 @@
     margin: 0;
   }
   .instruction {
-    font-size: 13px;
-    font-weight: 600;
+    font: 600 11.5px/1.3 var(--mono);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
     color: var(--muted);
-    margin-bottom: 8px;
+    margin-bottom: 10px;
   }
   .prompt {
+    font-family: var(--font-display);
     font-size: 21px;
     line-height: 1.45;
     font-weight: 500;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.012em;
     text-wrap: pretty;
     overflow-wrap: anywhere;
   }
-  /* The gap: an accent-soft pill like the cloze blank; filled in on check. */
+  /* The gap: a crisp mark-tinted pill like the cloze blank; filled in on check. */
   .gap {
     display: inline;
     -webkit-box-decoration-break: clone;
@@ -338,12 +345,14 @@
     min-width: 2.6em;
     padding: 0 0.45em;
     margin: 0 0.1em;
-    border-radius: 6px;
-    color: var(--accent);
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+    border-radius: 5px;
+    font-family: var(--mono);
+    font-size: 0.88em;
+    color: var(--mark);
+    background: var(--mark-soft);
+    box-shadow: inset 0 0 0 1px var(--mark-ring);
     font-weight: 600;
-    line-height: 1.3;
+    line-height: 1.35;
   }
   .gap:not(.filled) {
     display: inline-block;
@@ -480,13 +489,14 @@
   .opt {
     min-width: 0;
     min-height: 52px;
-    padding: 8px 14px;
+    padding: 8px 14px 8px 11px;
     display: flex;
     align-items: center;
     gap: 12px;
-    border-radius: 12px;
+    border-radius: var(--radius-btn);
+    border: 1px solid var(--border);
     text-align: left;
-    font-size: 18px;
+    font-size: 17.5px;
     font-weight: 600;
     color: var(--text);
     background: var(--surface-2);
@@ -494,6 +504,7 @@
     transition:
       transform var(--t-press) var(--ease-out),
       background-color var(--t-fast) ease,
+      border-color var(--t-fast) ease,
       color var(--t-fast) ease,
       opacity var(--t-fast) ease;
   }
@@ -562,18 +573,27 @@
     }
   }
   .opt .key {
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--faint);
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    display: grid;
+    place-items: center;
+    font: 600 11.5px/1 var(--mono);
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: 0 1px 0 var(--border);
   }
   .opt.right {
     color: var(--good);
     background: var(--good-bg);
-    box-shadow: inset 0 0 0 1.5px var(--good);
+    border-color: var(--good);
   }
   .opt.wrong {
     color: var(--again);
     background: var(--again-bg);
+    border-color: var(--again);
     animation: nudge 240ms var(--ease-out);
   }
   .opt.dim:disabled {
@@ -582,6 +602,9 @@
   .opt.right .key,
   .opt.wrong .key {
     color: inherit;
+    background: transparent;
+    border-color: color-mix(in srgb, currentColor 32%, transparent);
+    box-shadow: none;
   }
   .fixed {
     font-size: 17px;

@@ -49,11 +49,12 @@
     font-weight: 650;
   }
   .md :global(code) {
-    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-family: var(--mono);
     font-size: 0.84em;
-    padding: 0.1em 0.35em;
+    padding: 0.12em 0.38em;
     border-radius: 5px;
-    background: var(--surface-2);
+    background: var(--code-bg);
+    border: 1px solid var(--border);
     /* Wraps only where the renderer put a <wbr> (dots, camel humps). */
     overflow-wrap: break-word;
   }
@@ -87,9 +88,10 @@
   .md :global(pre) {
     margin-left: -10px;
     margin-right: -10px;
-    padding: 10px 12px;
-    border-radius: 10px;
-    background: var(--surface-2);
+    padding: 11px 13px;
+    border-radius: var(--radius-s);
+    background: var(--code-bg);
+    border: 1px solid var(--border);
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-x: contain;
@@ -102,6 +104,7 @@
     width: max-content;
     min-width: 100%;
     padding: 0;
+    border: 0;
     background: none;
     font-size: 13px;
     line-height: 1.55;

@@ -34,7 +34,7 @@
     flex: none;
     display: flex;
     background: var(--surface);
-    box-shadow: inset 0 0.5px 0 var(--hairline);
+    border-top: 1px solid var(--border);
     padding: 0 var(--sar) var(--sab) var(--sal);
   }
   /* The keyboard is up: what's being typed and its buttons get the room. */
@@ -42,6 +42,7 @@
     display: none;
   }
   button {
+    position: relative;
     flex: 1;
     height: 52px;
     display: flex;

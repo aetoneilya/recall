@@ -8,7 +8,7 @@
   import { getDecks, hasDeckLanguages } from '../lib/decks.ts'
   import { session } from '../lib/review.svelte.ts'
   import { allZones, deviceZone, patchMeOptimistic, type MeFieldPatch, relTime, searchZones, shortDate, zoneLabel, zoneOffset } from '../lib/settings.ts'
-  import { applyTheme, loadTheme, type ThemeChoice } from '../lib/theme.ts'
+  import { applyStyle, applyTheme, loadStyle, loadTheme, STYLES, type StyleChoice, type ThemeChoice } from '../lib/theme.ts'
   import { errorText, showToast } from '../lib/toast.svelte.ts'
   import type { ApiToken, AuthVia, DeckPatch, DeckWithCounts, Me, NewToken, PackInfo, TypeAnswer } from '../lib/types.ts'
   import { LEVEL_NAMES, type Level } from '../lib/onboarding.svelte.ts'
@@ -19,6 +19,7 @@
     (Object.values(session.decks) as Partial<DeckWithCounts>[]).every((d) => d.counts) ? ($state.snapshot(Object.values(session.decks)) as DeckWithCounts[]) : [],
   )
   let theme = $state<ThemeChoice>(loadTheme())
+  let style = $state<StyleChoice>(loadStyle())
   let mockOffline = $state(false)
 
   void getDecks(true)
@@ -249,6 +250,11 @@
   function setTheme(t: ThemeChoice) {
     theme = t
     applyTheme(t)
+  }
+
+  function setStyle(s: StyleChoice) {
+    style = s
+    applyStyle(s)
   }
 
   const lastSync = $derived(status.lastSync ? new Date(status.lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'not yet')
@@ -715,6 +721,19 @@
     <div class="seg" role="radiogroup" aria-label="Theme">
       {#each ['auto', 'light', 'dark'] as const as t (t)}
         <button role="radio" aria-checked={theme === t} class:on={theme === t} onclick={() => setTheme(t)}>{t}</button>
+      {/each}
+    </div>
+    <div class="styles" role="radiogroup" aria-label="Style">
+      {#each STYLES as s (s.id)}
+        <button role="radio" aria-checked={style === s.id} class="style-card" class:on={style === s.id} onclick={() => setStyle(s.id)}>
+          <span class="s-head">
+            <b>{s.name}</b>
+            <span class="s-dots" aria-hidden="true">
+              {#each s.dots as c (c)}<i style="background: {c}"></i>{/each}
+            </span>
+          </span>
+          <small>{s.note}</small>
+        </button>
       {/each}
     </div>
   {/if}
@@ -1191,12 +1210,13 @@
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     background: var(--surface-2);
-    border-radius: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-m);
     padding: 3px;
   }
   .seg button {
     height: 40px;
-    border-radius: 9px;
+    border-radius: calc(var(--radius-m) - 3px);
     font-size: 15px;
     text-transform: capitalize;
     color: var(--muted);
@@ -1209,6 +1229,59 @@
     color: var(--text);
     font-weight: 600;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 2px 8px -2px rgba(0, 0, 0, 0.1);
+  }
+  .styles {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .style-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding: 10px 12px;
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    text-align: left;
+    transition:
+      border-color var(--t-fast) ease,
+      background-color var(--t-fast) ease,
+      transform var(--t-press) var(--ease-out);
+  }
+  .style-card:active {
+    transform: scale(0.98);
+  }
+  .style-card.on {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .s-head {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .s-head b {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .s-dots {
+    display: inline-flex;
+    gap: 4px;
+  }
+  .s-dots i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 1px solid var(--border-strong);
+  }
+  .style-card small {
+    font-size: 12.5px;
+    color: var(--muted);
   }
   .switch {
     width: 51px;

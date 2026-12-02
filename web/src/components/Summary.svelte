@@ -231,6 +231,7 @@
     margin-bottom: 4px;
   }
   h2 {
+    font-family: var(--font-display);
     font-size: 28px;
     line-height: 1.15;
     font-weight: 700;
@@ -242,40 +243,54 @@
     max-width: 300px;
     text-wrap: balance;
   }
-  /* Four numbers in a row, captions under them, no tiles. */
+  /* Four tabular numbers in a crisp bordered stat strip. */
   .tally {
-    display: flex;
-    gap: 22px;
-    margin-top: 2px;
+    width: 100%;
+    max-width: 340px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin-top: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-m);
+    overflow: hidden;
     font-variant-numeric: tabular-nums;
   }
   .tally span {
+    padding: 10px 4px 9px;
     display: flex;
     flex-direction: column;
     align-items: center;
+    gap: 2px;
+  }
+  .tally span + span {
+    border-left: 1px solid var(--border);
   }
   .tally b {
-    font-size: 22px;
-    font-weight: 650;
-    line-height: 1.2;
+    font: 600 20px/1.15 var(--mono);
   }
   .tally small {
-    font-size: 12px;
+    font: 500 10.5px/1.2 var(--mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
     color: var(--muted);
   }
-  /* Studied days this week: quiet dots, no streak counter. */
+  /* Studied days this week: seven crisp blocks, no streak counter. */
   .week {
     display: flex;
-    gap: 6px;
+    gap: 5px;
+    margin-top: 2px;
   }
   .week i {
-    width: 8px;
-    height: 8px;
-    border-radius: 4px;
+    width: 22px;
+    height: 6px;
+    border-radius: 2px;
     background: var(--surface-2);
+    border: 1px solid var(--border);
   }
   .week i.on {
     background: var(--accent);
+    border-color: var(--accent);
   }
   .missed {
     width: 100%;
@@ -350,7 +365,8 @@
   }
   .mark.done circle {
     fill: var(--good-bg);
-    stroke: transparent;
+    stroke: color-mix(in srgb, var(--good) 28%, transparent);
+    stroke-width: 1.5;
   }
   .mark.done path {
     stroke: var(--good);

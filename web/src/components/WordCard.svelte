@@ -144,6 +144,7 @@
     display: flex;
     flex-direction: column;
     background: var(--surface);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     box-shadow: var(--shadow);
     overflow: hidden;
@@ -153,26 +154,35 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 6px;
+    gap: 4px 7px;
     /* Room on the right for the corner buttons, so nothing shifts on reveal. */
-    padding: 16px 92px 0 var(--ctx-left, 20px);
+    padding: 13px 92px 12px var(--ctx-left, 18px);
+    border-bottom: 1px solid var(--ctx-border, transparent);
+    background: var(--ctx-bg, transparent);
     font-size: 13px;
     line-height: 18px;
     color: var(--muted);
   }
   .dir {
-    font-weight: 600;
-    letter-spacing: 0.01em;
+    font: 600 11px/1.25 var(--mono);
+    letter-spacing: 0.03em;
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: var(--text);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
     font-variant-numeric: tabular-nums;
   }
   .new {
     margin-left: 2px;
-    padding: 1px 7px;
-    border-radius: 6px;
-    font-size: 12px;
-    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font: 600 10.5px/1.2 var(--mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
     color: var(--c-new);
-    background: color-mix(in srgb, var(--c-new) 13%, var(--surface));
+    background: color-mix(in srgb, var(--c-new) 12%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--c-new) 24%, transparent);
   }
 
   /* The word sits a fifth of the way down and stays put when the answer
@@ -186,12 +196,12 @@
     -webkit-overflow-scrolling: touch;
     display: flex;
     flex-direction: column;
-    text-align: center;
+    text-align: var(--word-align, center);
     padding: 14px 22px 44px;
   }
   .body::before {
     content: '';
-    flex: 0 1 22%;
+    flex: 0 1 20%;
   }
   p,
   h2 {
@@ -199,46 +209,50 @@
   }
   .term,
   .prompt {
-    font-size: 34px;
-    line-height: 1.15;
-    font-weight: 600;
-    letter-spacing: -0.022em;
+    font-family: var(--font-display);
+    font-size: var(--word-size, 35px);
+    line-height: 1.12;
+    font-weight: var(--word-weight, 650);
+    letter-spacing: var(--word-track, -0.028em);
     text-wrap: balance;
     overflow-wrap: anywhere;
   }
   .prompt {
-    font-size: 30px;
+    font-size: 29px;
+    letter-spacing: -0.02em;
   }
   .term.back {
-    font-size: 30px;
+    font-size: 29px;
+    letter-spacing: -0.02em;
   }
   .sub {
-    margin-top: 8px;
+    margin-top: 9px;
     display: flex;
     justify-content: center;
     align-items: baseline;
     gap: 10px;
     color: var(--muted);
   }
+  :global(:root[data-style='swiss']) .sub {
+    justify-content: flex-start;
+  }
   .ipa {
-    font-size: 17px;
-    letter-spacing: 0.01em;
+    font: 400 15px/1.3 var(--mono);
+    letter-spacing: 0;
   }
   /* Irregular verb forms under the IPA / part of speech: small, muted. */
   .forms {
     margin-top: 6px;
-    font-size: 15px;
+    font: 500 13.5px/1.35 var(--mono);
     color: var(--muted);
-    letter-spacing: 0.01em;
   }
   .pos {
-    font-size: 15px;
-    font-style: italic;
+    font: italic 400 16px/1.3 var(--font-serif);
     color: var(--faint);
   }
   .others {
     margin-top: 6px;
-    font-size: 17px;
+    font-size: 16px;
     line-height: 1.4;
     color: var(--muted);
     text-wrap: balance;
@@ -258,21 +272,22 @@
     min-width: 2.6em;
     padding: 0 0.5em;
     margin: 0 0.1em;
-    border-radius: 6px;
-    color: var(--accent);
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+    border-radius: 5px;
+    font-family: var(--mono);
+    font-size: 0.88em;
+    color: var(--mark);
+    background: var(--mark-soft);
+    box-shadow: inset 0 0 0 1px var(--mark-ring);
     font-weight: 600;
-    line-height: 1.35;
+    line-height: 1.4;
   }
 
   hr {
-    width: 56px;
-    height: 2px;
+    width: var(--rule-width, 100%);
+    height: 1px;
     border: 0;
-    border-radius: 1px;
-    background: var(--hairline);
-    margin: 24px auto 22px;
+    background: var(--border);
+    margin: 22px auto 20px;
   }
   .revealed hr {
     animation: draw var(--t-slow) var(--ease-out) both;
@@ -284,16 +299,22 @@
     }
   }
   .main-tr {
-    font-size: 23px;
-    line-height: 1.32;
+    font-family: var(--font-display);
+    font-size: 24px;
+    font-weight: 500;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
     text-wrap: balance;
   }
-  /* One example on a paper-shade panel, the word in 600. */
+  /* One example on an editorial inset panel with a subtle left rule. */
   .example {
     margin-top: 18px;
-    padding: 10px 14px;
-    border-radius: 10px;
+    padding: 11px 14px;
+    border-radius: var(--radius-s);
     background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-left: 2.5px solid color-mix(in srgb, var(--mark) 65%, transparent);
+    text-align: left;
     font-size: 15px;
     line-height: 1.5;
     text-wrap: pretty;
@@ -313,23 +334,24 @@
     margin-top: 10px;
     padding: 10px 0;
     min-height: 40px;
-    font-size: 14px;
+    font-size: 13.5px;
     color: var(--faint);
     text-align: left;
   }
   .example b {
-    font-weight: 600;
+    font-weight: 650;
+    color: var(--text);
   }
   .ex-tr {
-    margin-top: 2px;
-    font-size: 15px;
+    margin-top: 3px;
+    font-size: 14.5px;
     color: var(--muted);
   }
   .note {
-    margin-top: 16px;
-    font-size: 15px;
-    line-height: 1.45;
+    margin-top: 14px;
+    font: italic 400 15px/1.45 var(--font-serif);
     color: var(--muted);
+    text-align: left;
     text-wrap: pretty;
   }
 

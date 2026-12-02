@@ -71,21 +71,27 @@
   .btn-dd {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
     max-width: 100%;
-    min-height: 40px;
-    padding: 0 10px 0 6px;
-    border-radius: 12px;
-    font-size: 17px;
+    min-height: 36px;
+    padding: 0 10px;
+    border-radius: var(--radius-s);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 15.5px;
     font-weight: 650;
+    letter-spacing: -0.01em;
     color: var(--text);
     -webkit-user-select: none;
     user-select: none;
-    transition: background-color var(--t-fast) ease;
+    transition:
+      background-color var(--t-fast) ease,
+      border-color var(--t-fast) ease;
   }
   .btn-dd:active,
   .btn-dd.open {
-    background: var(--surface);
+    background: var(--surface-2);
+    border-color: var(--border-strong);
   }
   .btn-dd .name {
     min-width: 0;
@@ -94,16 +100,18 @@
     white-space: nowrap;
   }
   .btn-dd b {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--faint);
+    font: 600 11.5px/1.2 var(--mono);
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: var(--surface-2);
+    color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
   .chev {
     flex: none;
     fill: none;
     stroke: var(--muted);
-    stroke-width: 2.4;
+    stroke-width: 2.2;
     stroke-linecap: round;
     stroke-linejoin: round;
     transition: transform var(--t-fast) var(--ease-out);
@@ -114,17 +122,16 @@
   /* A small popover under the control, not a sheet. */
   .menu {
     position: absolute;
-    top: calc(100% + 4px);
+    top: calc(100% + 5px);
     left: 0;
     z-index: 30;
-    min-width: 220px;
+    min-width: 230px;
     max-width: min(320px, calc(100vw - 32px));
     padding: 4px;
-    border-radius: 14px;
+    border-radius: var(--radius-m);
     background: var(--surface);
-    box-shadow:
-      0 0 0 0.5px var(--hairline),
-      0 10px 28px rgba(0, 0, 0, 0.18);
+    border: 1px solid var(--border);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
     transform-origin: top left;
     animation: pop 160ms var(--ease-out);
   }
@@ -180,7 +187,7 @@
     flex: none;
     display: inline-flex;
     gap: 8px;
-    font-size: 13px;
+    font: 600 12px/1 var(--mono);
     color: var(--faint);
     font-variant-numeric: tabular-nums;
   }

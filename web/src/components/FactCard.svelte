@@ -28,6 +28,7 @@
 
 <article class="card" class:revealed>
   <div class="context">
+    <span class="kind">Q&amp;A</span>
     <CardTags tags={item.fact.tags} lead={false} />
     {#if isNew}<span class="new">New</span>{/if}
   </div>
@@ -52,6 +53,7 @@
     display: flex;
     flex-direction: column;
     background: var(--surface);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     box-shadow: var(--shadow);
     overflow: hidden;
@@ -61,21 +63,34 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 6px;
+    gap: 4px 7px;
     /* Room on the right for the corner buttons, so nothing shifts on reveal. */
-    padding: 16px 92px 0 var(--ctx-left, 20px);
+    padding: 13px 92px 12px var(--ctx-left, 18px);
+    border-bottom: 1px solid var(--ctx-border, transparent);
+    background: var(--ctx-bg, transparent);
     font-size: 13px;
     line-height: 18px;
     color: var(--muted);
   }
+  .kind {
+    font: 600 11px/1.25 var(--mono);
+    letter-spacing: 0.03em;
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: var(--text);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+  }
   .new {
     margin-left: 2px;
-    padding: 1px 7px;
-    border-radius: 6px;
-    font-size: 12px;
-    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font: 600 10.5px/1.2 var(--mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
     color: var(--c-new);
-    background: color-mix(in srgb, var(--c-new) 13%, var(--surface));
+    background: color-mix(in srgb, var(--c-new) 12%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--c-new) 24%, transparent);
   }
 
   /* The question sits a little way down and stays put when the answer
@@ -93,23 +108,23 @@
   }
   .body::before {
     content: '';
-    flex: 0 1 12%;
+    flex: 0 1 10%;
   }
   .question {
-    font-size: 19px;
-    line-height: 1.38;
+    font-family: var(--font-display);
+    font-size: 20px;
+    line-height: 1.36;
     font-weight: 600;
-    letter-spacing: -0.012em;
+    letter-spacing: -0.016em;
     text-wrap: balance;
     overflow-wrap: anywhere;
   }
   .divider {
-    width: 56px;
-    height: 2px;
+    width: 100%;
+    height: 1px;
     border: 0;
-    border-radius: 1px;
-    background: var(--hairline);
-    margin: 22px auto 20px;
+    background: var(--border);
+    margin: 20px 0 18px;
   }
   .revealed .divider {
     animation: draw var(--t-slow) var(--ease-out) both;

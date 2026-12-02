@@ -567,9 +567,9 @@
 <div class="review">
   <header>
     <div class="counts" aria-label="{c.new} new, {c.learning} learning, {c.review} to review">
-      <span class:zero={!c.new}><b class="n">{c.new}</b> new</span>
-      <span class:zero={!c.learning}><b class="l">{c.learning}</b> learning</span>
-      <span class:zero={!c.review}><b class="r">{c.review}</b> due</span>
+      <span class:zero={!c.new}><i class="dot n" aria-hidden="true"></i><b class="n">{c.new}</b> new</span>
+      <span class:zero={!c.learning}><i class="dot l" aria-hidden="true"></i><b class="l">{c.learning}</b> learning</span>
+      <span class:zero={!c.review}><i class="dot r" aria-hidden="true"></i><b class="r">{c.review}</b> due</span>
     </div>
     <div class="right">
       <SyncPill />
@@ -791,7 +791,7 @@
         <RatingBar state={item.card.schedule} onrate={rate} lean={lean ?? (exercises ? suggested : null)} {suggested} keepFocus={typed} {intervals} />
       {:else if !typed}
         <div class="pre">
-          <button class="show" onclick={reveal}>Show answer</button>
+          <button class="show" onclick={reveal}>Show answer<kbd class="kbd-hint" aria-hidden="true">Space</kbd></button>
         </div>
       {/if}
     </div>
@@ -821,18 +821,19 @@
     align-items: center;
     gap: 8px;
   }
-  /* A 34px disc in a 44px target. */
+  /* A 34px button in a 44px target. */
   .add {
     width: 44px;
     height: 44px;
     padding: 5px;
-    border-radius: 22px;
+    border-radius: 14px;
     background-clip: content-box;
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--accent);
-    background-color: var(--accent-soft);
+    color: var(--text);
+    background-color: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--border);
     margin: 0 -9px 0 0;
     transition: transform var(--t-press) var(--ease-out);
   }
@@ -842,15 +843,36 @@
   .counts {
     display: flex;
     gap: 12px;
-    font-size: 13px;
+    font-size: 12.5px;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
+  .counts span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .counts .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .counts .dot.n {
+    color: var(--c-new);
+  }
+  .counts .dot.l {
+    color: var(--c-learn);
+  }
+  .counts .dot.r {
+    color: var(--c-review);
+  }
+  .counts .zero .dot {
+    color: var(--border-strong);
+  }
   .counts b {
-    font-size: 15px;
-    font-weight: 650;
-    margin-right: 1px;
+    font: 600 13.5px/1 var(--mono);
   }
   .zero,
   .zero b {
@@ -865,16 +887,14 @@
   .r {
     color: var(--c-review);
   }
-  /* The deck switcher and the filter: one row under the counts. */
   /* The deck and its filter chips: one line; the chips scroll sideways. */
   .deckbar {
     flex: none;
     display: flex;
     align-items: center;
-    gap: 4px;
-    /* 12px clear of the "+" above it, hit areas included. */
-    margin: 12px 0 8px;
-    min-height: 40px;
+    gap: 6px;
+    margin: 6px 0 8px;
+    min-height: 38px;
   }
   .switch-wrap {
     flex: none;
@@ -904,10 +924,11 @@
     display: inline-flex;
     align-items: center;
     height: 32px;
-    border-radius: 16px;
-    color: var(--accent);
-    background: var(--accent-soft);
-    font-size: 14px;
+    border-radius: var(--radius-s);
+    color: var(--mark);
+    background: var(--mark-soft);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mark) 24%, transparent);
+    font-size: 13.5px;
     font-weight: 500;
     white-space: nowrap;
   }
@@ -941,9 +962,10 @@
     position: relative;
   }
   .fchip.clear {
-    padding: 0 12px;
+    padding: 0 11px;
     color: var(--muted);
     background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--border);
   }
   .filter-btn {
     flex: none;
@@ -952,8 +974,9 @@
     gap: 5px;
     height: 32px;
     padding: 0 10px;
-    border-radius: 16px;
-    font-size: 14px;
+    border-radius: var(--radius-s);
+    border: 1px solid var(--border);
+    font-size: 13.5px;
     font-weight: 500;
     color: var(--muted);
     background: var(--surface);
@@ -965,13 +988,14 @@
     inset: -6px -4px;
   }
   .filter-btn.on {
-    color: var(--accent);
+    color: var(--mark);
+    border-color: color-mix(in srgb, var(--mark) 30%, transparent);
   }
   .progress {
     flex: none;
-    height: 3px;
-    margin: 0 8px 10px;
-    border-radius: 2px;
+    height: 2px;
+    margin: 0 4px 10px;
+    border-radius: 1px;
     background: var(--surface-2);
     overflow: hidden;
   }
@@ -1059,13 +1083,13 @@
   .stage:not(:has(.card-wrap.dragging)) .next-card {
     transition: transform 240ms var(--ease-drawer);
   }
-  /* Card edges under the top card: card-coloured, a hairline, no shadow. */
+  /* Card edges under the top card: card-coloured, a crisp border, no shadow. */
   .layer {
     position: absolute;
     inset: 0;
     border-radius: var(--radius);
     background: var(--surface);
-    box-shadow: inset 0 0 0 0.5px var(--hairline);
+    border: 1px solid var(--border);
     pointer-events: none;
   }
   .layer.l1 {
@@ -1131,10 +1155,11 @@
     align-items: center;
     gap: 5px;
     padding: 8px 14px 9px;
-    border-radius: 16px;
+    border-radius: var(--radius-btn);
     color: var(--c);
     background: var(--cb);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    border: 1px solid color-mix(in srgb, var(--c) 28%, transparent);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
     pointer-events: none;
     white-space: nowrap;
     transform: scale(calc(0.9 + var(--pull) * 0.1));
@@ -1265,11 +1290,11 @@
     display: flex;
     gap: 12px;
     padding: 5px 12px;
-    border-radius: 13px;
-    background: var(--surface-2);
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
     color: var(--muted);
-    font-size: 12px;
-    font-weight: 500;
+    font: 500 11.5px/1.2 var(--mono);
     white-space: nowrap;
     pointer-events: none;
     animation: fade-in var(--t-base) ease 400ms both;
@@ -1320,12 +1345,12 @@
   .type-row input {
     flex: 1;
     min-width: 0;
-    height: 66px;
+    height: 64px;
     padding: 0 14px;
-    border-radius: 18px;
+    border-radius: var(--radius-btn);
     font-size: 18px;
     background: var(--surface);
-    border-color: transparent;
+    border-color: var(--border);
     box-shadow: var(--shadow);
   }
   .type-row input:focus {
@@ -1334,10 +1359,10 @@
   }
   .check {
     flex: none;
-    height: 66px;
+    height: 64px;
     min-width: 72px;
-    padding: 0 12px;
-    border-radius: 18px;
+    padding: 0 14px;
+    border-radius: var(--radius-btn);
     font-weight: 600;
     font-size: 16px;
     color: var(--accent-text);
@@ -1372,9 +1397,10 @@
   }
   .soft {
     flex: none;
-    height: 66px;
+    height: 64px;
     padding: 0 16px;
-    border-radius: 18px;
+    border-radius: var(--radius-btn);
+    border: 1px solid var(--border);
     font-weight: 600;
     font-size: 15px;
     color: var(--text);
@@ -1392,9 +1418,10 @@
     gap: 8px;
   }
   .undo {
-    width: 66px;
-    height: 66px;
-    border-radius: 18px;
+    width: 64px;
+    height: 64px;
+    border-radius: var(--radius-btn);
+    border: 1px solid var(--border);
     background: var(--surface);
     color: var(--muted);
     display: flex;
@@ -1410,14 +1437,33 @@
   }
   .show {
     flex: 1;
-    height: 66px;
-    border-radius: 18px;
+    height: 64px;
+    border-radius: var(--radius-btn);
+    border: 1px solid var(--border-strong);
     background: var(--surface);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
     font-weight: 600;
-    font-size: 17px;
+    font-size: 16.5px;
     letter-spacing: -0.01em;
     box-shadow: var(--shadow);
     transition: transform var(--t-press) var(--ease-out);
+  }
+  .kbd-hint {
+    display: none;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font: 500 11px/1.2 var(--mono);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .kbd-hint {
+      display: inline-block;
+    }
   }
   .show:active,
   .undo:active:not(:disabled) {

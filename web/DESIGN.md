@@ -2,37 +2,39 @@
 name: Mnemosyne
 description: A calm, one-handed study tool where the card is the hero.
 colors:
-  paper: "#f4f3ef"
-  card: "#ffffff"
-  paper-shade: "#ebeae5"
-  ink: "#1b1b1d"
-  ink-muted: "#68686e"
-  ink-faint: "#8c8c92"
-  ink-blue: "#36559a"
-  again: "#b3362d"
-  hard: "#8f5c0c"
-  good: "#1d7046"
-  easy: "#2b5fae"
-  night: "#131416"
-  night-card: "#1e1f22"
-  night-shade: "#2b2c30"
-  night-ink: "#ededef"
-  night-ink-muted: "#9d9da3"
-  night-blue: "#8ea8e8"
+  paper: "#f4f2ed"
+  card: "#fcfbf9"
+  paper-shade: "#eae6df"
+  ink: "#1f1c19"
+  ink-muted: "#6b645c"
+  ink-faint: "#8f877e"
+  accent: "#26221e"
+  mark: "#9a4822"
+  again: "#b3332b"
+  hard: "#8c570c"
+  good: "#1c6d45"
+  easy: "#2758a6"
+  night: "#141312"
+  night-card: "#1d1c1a"
+  night-shade: "#282623"
+  night-ink: "#edeae4"
+  night-ink-muted: "#9e978e"
+  night-accent: "#ece8e1"
 typography:
-  vocab-word: { fontFamily: "system-ui (SF Pro)", fontSize: 34px, fontWeight: 600, lineHeight: 1.15, letterSpacing: -0.022em }
-  vocab-answer: { fontFamily: "system-ui (SF Pro)", fontSize: 23px, fontWeight: 400, lineHeight: 1.32 }
-  screen-title: { fontFamily: "system-ui (SF Pro)", fontSize: 30px, fontWeight: 700, lineHeight: 1.12, letterSpacing: -0.025em }
-  question: { fontFamily: "system-ui (SF Pro)", fontSize: 19px, fontWeight: 600, lineHeight: 1.38, letterSpacing: -0.012em }
+  vocab-word: { fontFamily: "SF Pro Display / New York (Lexicon)", fontSize: 35px, fontWeight: 650, lineHeight: 1.12, letterSpacing: -0.028em }
+  vocab-answer: { fontFamily: "SF Pro Display / New York (Lexicon)", fontSize: 24px, fontWeight: 500, lineHeight: 1.3, letterSpacing: -0.015em }
+  screen-title: { fontFamily: "SF Pro Display / New York (Lexicon)", fontSize: 30px, fontWeight: 700, lineHeight: 1.12, letterSpacing: -0.025em }
+  question: { fontFamily: "SF Pro Display / New York (Lexicon)", fontSize: 20px, fontWeight: 600, lineHeight: 1.36, letterSpacing: -0.016em }
   body: { fontFamily: "system-ui (SF Pro)", fontSize: 17px, fontWeight: 400, lineHeight: 1.5 }
-  secondary: { fontFamily: "system-ui (SF Pro)", fontSize: 15px, fontWeight: 400, lineHeight: 1.45 }
-  label: { fontFamily: "system-ui (SF Pro)", fontSize: 13px, fontWeight: 500, lineHeight: 1.4 }
+  pos-note: { fontFamily: "ui-serif (New York / Charter)", fontSize: 15.5px, fontStyle: italic, lineHeight: 1.4 }
+  label-mono: { fontFamily: "ui-monospace (SF Mono)", fontSize: 11.5px, fontWeight: 600, lineHeight: 1.25 }
   code: { fontFamily: "ui-monospace (SF Mono)", fontSize: 13px, fontWeight: 400, lineHeight: 1.55 }
 rounded:
-  card: 20px
-  panel: 14px
-  control: 12px
-  chip: 6px
+  card: 16px
+  button: 13px
+  panel: 12px
+  control: 8px
+  chip: 5px
 spacing:
   s1: 4px
   s2: 8px
@@ -48,15 +50,19 @@ spacing:
 
 **Creative North Star: "The index card on a quiet desk"**
 
-Warm paper in the light theme, deep graphite at night, and one white (or charcoal) card that carries all the attention. Chrome recedes to hairlines and muted grey; colour appears only where it means something: the accent for the current place and primary action, and the four rating hues for the decision the owner makes a few hundred times a day.
+Warm limestone paper in the light theme, deep espresso-graphite at night, and one crisp alabaster (or charcoal) index card framed by a 1px hairline border that carries all the attention. Chrome recedes into warm neutrals and monospace metadata; saturated colour appears only where it means something: semantic rating hues for the decision the owner makes a few hundred times a day, and a subtle warm copper mark (`--mark`) for inline blanks and active filters.
 
-The app is Operate-mode: familiar iOS patterns (large titles, grouped inset lists, segmented controls, a bottom tab bar), system fonts, and no decorative motion. Character lives in the precise details: the vocabulary word that doesn't jump when its translation appears, the pronunciation set under the English word like a dictionary entry, the cloze blank that lights up in place.
+Four curated visual styles live under Settings → Appearance (`?style=atelier|lexicon|swiss|botanical`):
+- **Atelier** (default): Conductor-inspired warm stone (`#f4f2ed` / `#141312`), alabaster card (`#fcfbf9` / `#1d1c1a`), deep espresso ink (`#26221e` / `#ece8e1`), crisp 1px borders, monospace intervals/IPA/keycaps, and italic serif grammar labels.
+- **Lexicon**: Literary dictionary feel — cream vellum (`#f6f0e5` / `#161311`), plum-wine ink (`#6e2b4e` / `#dfa0c3`), and native `New York` / `Charter` serif headwords and translations.
+- **Swiss**: Cool studio paper (`#eceef2` / `#0e1014`), ultramarine (`#363ad4` / `#8c92ff`), sharper geometry, left-aligned typographic grid, and a ruled archival header band on cards.
+- **Botanical**: Celadon sage paper (`#edf1ec` / `#111614`), kakimori dusk-violet ink (`#4c458c` / `#aca5f2`), and softer stationery corners.
 
 **Key characteristics**
 
-- The card is the only elevated surface on the review screen; everything else is flat.
-- One family (SF Pro via the system stack). Hierarchy by size and weight, never by a second face.
-- Rating colours are semantic and fixed across themes; the accent follows Telegram's `button_color`.
+- The card is the only elevated surface on the review screen, framed by a crisp 1px border (`--border`); panels and grouped lists are flat bordered surfaces.
+- Three native zero-latency families (SF Pro, New York `ui-serif`, SF Mono `ui-monospace`): 100% offline with full Latin, Cyrillic and IPA coverage.
+- Rating colours are semantic and fixed across themes; inside Telegram, `themeParams` override `--bg`, `--surface`, `--text`, `--muted`, `--accent`, `--accent-text`, `--link`.
 - Motion is short, ease-out and interruptible; nothing plays on app load.
 
 ## Colors
@@ -128,10 +134,10 @@ Card 20px, panels and grouped lists 14px, buttons and inputs 12px, rating button
 
 ## Components
 
-- **Rating bar:** four equal 66px buttons, tinted fill + same-hue label and interval, tabular numerals. Press: scale 0.95 with a deeper fill. While a swipe is in progress, the button it would commit lights up (scale 1.04, deeper fill). The bar and the swipe pill share one set of interval labels (FSRS fuzz depends on the moment, so they're computed once per card).
-- **Show answer:** full-width 66px card-coloured button with the card's shadow, a 66px undo square beside it.
+- **Rating bar:** four equal 64px buttons (`--radius-btn`), tinted fill + crisp 1px semantic border + same-hue label and monospace tabular interval. Press: scale 0.95 with a deeper fill. While a swipe is in progress, the button it would commit lights up (scale 1.04, deeper fill). The bar and the swipe pill share one set of interval labels (FSRS fuzz depends on the moment, so they're computed once per card).
+- **Show answer:** full-width 64px card-coloured button with a crisp `--border-strong` border, the card's shadow, and a subtle `Space` keycap badge on desktop pointer devices; a 64px undo square beside it when needed.
 - **Card corner:** once the answer shows, two faint 44px targets at the card's top-right — ⋯ (20px dots) and the 18px pencil (the context row keeps 92px clear, so nothing shifts on reveal); pressed, accent on accent-soft. The pencil opens the editor; Back returns to the same revealed card with the fix applied. ⋯ opens a small card-coloured menu under it (14px radius, soft shadow) with one row: an again-coloured × and "Drop" over "Never show this card again" in muted 12.5px. Dropping is rare, so it stays out of the way.
-- **Session summary:** the check, a row of four tabular numbers (reviewed · again · new · min, 22/650 with 12px captions, no tiles), a muted 15px line when cards still wait today ("Next round: 12 cards in ~25 min", or "4 cards wait for tomorrow" when too few are left for a round; no icon, nothing to tap), the clock line ("Tomorrow: N reviews"), seven 8px week dots (accent for days studied), "N you missed" as a short grouped list, then calm rows: Go over them once more / Practice hard cards (with "Doesn't change the schedule" in faint), +5 new cards today, the other decks with work ("Programming · 6 cards"), Add — and the Undo / Check for more buttons. It scrolls when long.
+- **Session summary:** the check, a crisp 4-cell bordered stat strip (reviewed · again · new · min in monospace tabular numerals with uppercase mono micro-labels), a muted 15px line when cards still wait today ("Next round: 12 cards in ~25 min", or "4 cards wait for tomorrow" when too few are left for a round; no icon, nothing to tap), the clock line ("Tomorrow: N reviews"), seven geometric week blocks (accent for days studied), "N you missed" as a short grouped list, then calm rows: Go over them once more / Practice hard cards (with "Doesn't change the schedule" in faint), +5 new cards today, the other decks with work ("Programming · 6 cards"), Add — and the Undo / Check for more buttons. It scrolls when long.
 - **Practice:** the same card and stack, an accent line "Practice — doesn't change the schedule" under the title, two big buttons (Again in the again tint, Got it in the good tint) and "N left".
 - **No waiting screen:** when only cards that aren't showable yet are left (learning steps, the minimum gap), the session ends on the summary as above, with its "next round" line; nothing to wait in front of and no way to pull a card early (no "Show now"). Learning cards come back as a round: once 10 are showable at once. The minutes tick every 15 s, and if the app stays open the round simply opens when it's ready.
 - **Handbook:** topics as grouped rows with a level chip, section labels per group, "My rules" last; a topic page is the summary on a card-coloured panel, a primary "Practice this", then theory cards as rows that open in place.

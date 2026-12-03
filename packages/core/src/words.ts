@@ -73,7 +73,8 @@ function termWords(term: string): string[] {
 }
 
 // Short object pronouns that split separable phrasal verbs ("ripped us off").
-const SPLIT_OBJECT = "(?:me|you|him|her|it|us|them|myself|yourself|himself|herself|itself|ourselves|themselves|this|that)"
+export const SPLIT_OBJECT_WORDS = ['me', 'you', 'him', 'her', 'it', 'us', 'them', 'myself', 'yourself', 'himself', 'herself', 'itself', 'ourselves', 'themselves', 'this', 'that'] as const
+const SPLIT_OBJECT = `(?:${SPLIT_OBJECT_WORDS.join('|')})`
 
 // Extra surface forms of the leading verb from an irregular-verbs entry
 // ("blew up" → "blew", "made" → "made").

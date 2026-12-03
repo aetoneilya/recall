@@ -54,7 +54,7 @@ const direction = z.enum(['forward', 'reverse'])
 const fields = {
   term: z.string().min(1).max(200).describe('English base form as a learner would look it up: "to frown", "frown" (noun), "to give up", "a far cry from".'),
   pos: pos.describe('Part of speech. Multi-word expressions: phrasal_verb, idiom or phrase. Part of the uniqueness key.'),
-  translations: z.array(z.string().min(1)).min(1).max(10).describe('Russian translations, most common first.'),
+  translations: z.array(z.string().min(1)).min(1).max(10).describe('Russian translations, most common first. Shown on the front of RU→EN reverse cards: never put English words, pronunciation, stress, or collocation hints here — put those in `note`.'),
   ipa: z.string().optional().describe('General American IPA without slashes, e.g. "fraʊn".'),
   examples: z.array(z.object({
     text: z.string().min(1).describe('English sentence containing the term (any inflection).'),

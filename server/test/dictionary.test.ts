@@ -48,10 +48,12 @@ describe('offline dictionary', () => {
     expect(dict.lookup('turned it off')?.draft).toMatchObject({ term: 'to turn off', pos: 'phrasal_verb' })
   })
 
-  it('searches by English prefix and by Russian translation', () => {
+  it('searches by English prefix and by Russian translation, distinguishing exact/inflected hits from prefixes', () => {
     const dict = parseDictionary(FIXTURE)
-    expect(dict.search('ubiq').map((m) => m.draft.term)).toEqual(['ubiquitous'])
-    expect(dict.search('повсемест').map((m) => m.draft.term)).toEqual(['ubiquitous'])
+    expect(dict.search('went')[0]).toMatchObject({ draft: { term: 'to go' }, exact: true })
+    expect(dict.search('ubiq').map((m) => [m.draft.term, !!m.exact])).toEqual([['ubiquitous', false]])
+    expect(dict.search('off').map((m) => [m.draft.term, !!m.exact])).toEqual([['to turn off', false]])
+    expect(dict.search('повсемест').map((m) => [m.draft.term, !!m.exact])).toEqual([['ubiquitous', false]])
     expect(dict.search('хмурый')[0]?.draft).toMatchObject({ term: 'frown', pos: 'noun' })
   })
 

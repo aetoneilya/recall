@@ -14,5 +14,7 @@ export function getDecks(force = false): Promise<DeckWithCounts[]> {
   return cached.p
 }
 
-// A deck with languages takes words.
+// A deck with languages takes words; the bundled offline dictionary is EN↔RU.
 export const hasDeckLanguages = (d: { targetLang: string | null; nativeLang: string | null }) => !!d.targetLang && !!d.nativeLang
+export const isEnRuDeck = (d?: { targetLang: string | null; nativeLang: string | null } | null) =>
+  !d || ((d.targetLang ?? 'en') === 'en' && (d.nativeLang ?? 'ru') === 'ru')

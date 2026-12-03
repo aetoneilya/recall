@@ -773,10 +773,10 @@ function searchWords(url: URL, now: Date) {
 
 // --- autofill --------------------------------------------------------------
 
-function dictionaryLookup(deck: MockDeck, rawQuery: string, limit = 8) {
-  if (deck.targetLang !== 'en' || deck.nativeLang !== 'ru') return { available: false, entries: [] }
-  const q = rawQuery.replace(/\s+/g, ' ').trim()
-  if (!q) return { available: true, entries: [] }
+let cachedDictPool: Map<string, { senses: Draft[]; freqRank: number | null }> | null = null
+
+function dictPool() {
+  if (cachedDictPool) return cachedDictPool
   const pool = new Map<string, { senses: Draft[]; freqRank: number | null }>()
   for (const [k, v] of Object.entries(autofillDictionary)) {
     pool.set(k, { senses: v.senses.map(({ keys: _k, ...s }) => structuredClone(s)), freqRank: v.freqRank })
@@ -797,10 +797,21 @@ function dictionaryLookup(deck: MockDeck, rawQuery: string, limit = 8) {
       else if (!g.senses.some((x) => x.pos === s.pos)) g.senses.push(s)
     }
   }
+  cachedDictPool = pool
+  return pool
+}
+
+function dictionaryLookup(deck: MockDeck, rawQuery: string, limit = 8) {
+  if (deck.targetLang !== 'en' || deck.nativeLang !== 'ru') return { available: false, entries: [] }
+  const q = rawQuery.replace(/\s+/g, ' ').trim()
+  if (!q) return { available: true, entries: [] }
+  const pool = dictPool()
   const cyrillic = /[а-яё]/i.test(q)
   const qFold = q.toLowerCase().replace(/ё/g, 'е').replace(/^to\s+/, '')
   const matched: string[] = []
-  const push = (k: string) => {
+  const exactKeys = new Set<string>()
+  const push = (k: string, exact = false) => {
+    if (exact) exactKeys.add(k)
     if (matched.length < limit && !matched.includes(k)) matched.push(k)
   }
   if (cyrillic) {
@@ -811,15 +822,15 @@ function dictionaryLookup(deck: MockDeck, rawQuery: string, limit = 8) {
       if (v.senses.some((s) => s.translations.some((t) => t.toLowerCase().replace(/ё/g, 'е').includes(qFold)))) push(k)
     }
   } else {
-    if (pool.has(qFold)) push(qFold)
+    if (pool.has(qFold)) push(qFold, true)
     const stripped = qFold.replace(/(?:ed|ing|s)$/, '')
-    if (stripped.length >= 3 && pool.has(stripped)) push(stripped)
+    if (stripped.length >= 3 && pool.has(stripped)) push(stripped, true)
     for (const k of pool.keys()) if (k.startsWith(qFold)) push(k)
     for (const k of pool.keys()) if (k.includes(` ${qFold}`)) push(k)
   }
   const entries = matched.map((k) => {
     const g = pool.get(k)!
-    let senses = g.senses
+    let senses = g.senses.map((s) => structuredClone(s))
     if (cyrillic) {
       const idx = senses.findIndex((s) => s.translations.some((t) => t.toLowerCase().replace(/ё/g, 'е').includes(qFold)))
       if (idx > 0) senses = [senses[idx]!, ...senses.filter((_, i) => i !== idx)]
@@ -831,6 +842,7 @@ function dictionaryLookup(deck: MockDeck, rawQuery: string, limit = 8) {
       freqRank: g.freqRank,
       duplicate: duplicateOf(deck.id, draft!.term, draft!.pos),
       source: 'dictionary' as const,
+      ...(exactKeys.has(k) ? { exact: true } : {}),
     }
   })
   return { available: true, entries }

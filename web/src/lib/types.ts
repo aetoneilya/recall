@@ -274,6 +274,7 @@ export interface AutofillResult {
   freqRank: number | null
   duplicate: Word | null
   source?: 'openai' | 'dictionary'
+  exact?: boolean
 }
 
 export interface DictionaryResponse {

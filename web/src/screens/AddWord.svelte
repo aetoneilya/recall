@@ -7,6 +7,7 @@
   import WordFields from '../components/WordFields.svelte'
   import { HttpError, NetworkError } from '../lib/api.ts'
   import { api, status, wordOutbox } from '../lib/app.svelte.ts'
+  import { isEnRuDeck } from '../lib/decks.ts'
   import { session } from '../lib/review.svelte.ts'
   import { navigate, router } from '../lib/router.svelte.ts'
   import { haptic } from '../lib/telegram.ts'
@@ -65,9 +66,10 @@
   let seq = 0
   // 503 (not configured) or 429 (daily limit): don't ask again this visit.
   let autofillOff = $state(false)
+  const curDeck = $derived(session.decks[deckId ?? session.deckId])
   // No OpenAI key on this server (/api/me.grading is the same key): the lead line doesn't promise AI autofill.
   const noAi = $derived(autofillOff || status.me?.grading === false)
-  const hasDict = $derived(status.me?.dictionary !== false)
+  const hasDict = $derived(status.me?.dictionary !== false && isEnRuDeck(curDeck))
   let edited = false
   // Enter came before the draft: add it the moment it arrives.
   let addWhenFilled = $state(false)
@@ -175,10 +177,7 @@
     if (viaEnter) addWhenFilled = true
     if (!forceAi && !c.trim() && lastDictFor.q === key(t, '') && lastDictFor.entries.length) {
       const first = lastDictFor.entries[0]!
-      const qNorm = normalizeTerm(t)
-      const hitNorm = normalizeTerm(first.draft.term)
-      // Exact or inflected lemma ("went" → "to go", "frowned" → "to frown"), or Russian Enter pick.
-      if (isCyrillic(t) || hitNorm === qNorm || !hitNorm.startsWith(qNorm)) {
+      if (first.exact || (viaEnter && isCyrillic(t))) {
         dictMatches = []
         apply(first, c, viaEnter, true)
         return
@@ -468,14 +467,14 @@
         maxlength="200"
         onkeydown={onTermKey}
         class="term"
-        placeholder={hasDict ? 'English word or Russian translation' : 'English word or phrase'}
-        lang="en"
+        placeholder={hasDict ? 'English word or Russian translation' : 'Word or phrase'}
+        lang={curDeck?.targetLang ?? 'en'}
         autocomplete="off"
         autocapitalize="off"
         autocorrect="off"
         spellcheck="false"
         enterkeyhint="go"
-        aria-label="English word or phrase"
+        aria-label="Word or phrase"
       />
       {#if phase === 'loading'}
         <span class="spark" aria-label="Filling in"><Icon name="sparkle" size={20} stroke={1.8} /></span>

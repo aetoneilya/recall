@@ -8,7 +8,7 @@
   import DeckSwitcher from '../components/DeckSwitcher.svelte'
   import Icon from '../components/Icon.svelte'
   import { api, status } from '../lib/app.svelte.ts'
-  import { hasDeckLanguages } from '../lib/decks.ts'
+  import { hasDeckLanguages, isEnRuDeck } from '../lib/decks.ts'
   import { facts } from '../lib/facts.svelte.ts'
   import { deckContents, deckTotal, libraryFacets, libraryRows, type LibrarySort } from '../lib/library.ts'
   import { renderInline } from '../lib/markdown.ts'
@@ -32,10 +32,6 @@
     void words.ensure()
     void facts.ensure()
     requestAnimationFrame(() => wordsView.scroller?.scrollTo({ top: wordsView.scrollTop }))
-    return () => {
-      clearTimeout(dictTimer)
-      dictAbort?.abort()
-    }
   })
   // Offline adds that just synced, approvals elsewhere.
   $effect(() => {
@@ -130,30 +126,25 @@
   const openWord = (id: string) => navigate(`/word/${id}?from=${from}`)
   const openFact = (id: string) => navigate(`/fact/${id}?from=${from}`)
 
-  // Instant reference dictionary lookup in a language deck when searching.
+  // Instant reference dictionary lookup in an EN↔RU deck when searching.
   let rawDictEntries = $state<AutofillResult[]>([])
   let addingDictKey = $state<string | null>(null)
-  let dictTimer: ReturnType<typeof setTimeout> | undefined
-  let dictAbort: AbortController | undefined
 
+  const hasEnRuDict = $derived(!!deck && hasDeckLanguages(deck) && isEnRuDeck(deck) && status.me?.dictionary !== false)
   const canSearchDict = $derived(
-    !!deck && hasDeckLanguages(deck) && status.online && status.me?.dictionary !== false &&
+    hasEnRuDict && status.online &&
     f.q.trim().length >= 2 && (!f.type || f.type === 'word') && !f.tags.length && !f.state && !f.status,
   )
 
   $effect(() => {
     const q = f.q.trim()
     const dId = deckId
-    const ok = canSearchDict
-    clearTimeout(dictTimer)
-    dictAbort?.abort()
-    if (!ok) {
+    if (!canSearchDict) {
       rawDictEntries = []
       return
     }
-    dictTimer = setTimeout(() => {
-      const ctrl = new AbortController()
-      dictAbort = ctrl
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => {
       void api.dictionary(q, dId, 6, ctrl.signal).then(
         (res) => {
           if (!ctrl.signal.aborted) rawDictEntries = res.available ? res.entries : []
@@ -163,6 +154,10 @@
         },
       )
     }, 140)
+    return () => {
+      clearTimeout(timer)
+      ctrl.abort()
+    }
   })
 
   const existingKeys = $derived(
@@ -219,7 +214,7 @@
 
     <div class="search">
       <Icon name="search" size={18} />
-      <input type="search" bind:value={f.q} placeholder={deck && hasDeckLanguages(deck) && status.me?.dictionary !== false ? 'Search cards or dictionary' : 'Search cards'} autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search" />
+      <input type="search" bind:value={f.q} placeholder={hasEnRuDict ? 'Search cards or dictionary' : 'Search cards'} autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search" />
     </div>
 
     {#if presentTypes.length > 1}

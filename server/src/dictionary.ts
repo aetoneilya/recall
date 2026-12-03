@@ -2,7 +2,7 @@
 // Compact tuple format: [term, pos, translations, ipa, cefr, exText?, exRu?, note?],
 // ordered most frequent first, plus irregular inflection mappings (`forms`).
 import zlib from 'node:zlib'
-import { CEFR_LEVELS, cleanWord, normalizeTerm, PARTS_OF_SPEECH, type Cefr, type CleanWord, type PartOfSpeech } from '@recall/core'
+import { CEFR_LEVELS, cleanIpa, LIMITS, normalizeTerm, PARTS_OF_SPEECH, SPLIT_OBJECT_WORDS, type Cefr, type CleanWord, type PartOfSpeech } from '@recall/core'
 import { lemmaCandidates } from './lexicon.ts'
 
 export type DictDraft = Omit<CleanWord, 'tags'>
@@ -10,6 +10,8 @@ export type DictDraft = Omit<CleanWord, 'tags'>
 export interface DictMatch {
   draft: DictDraft
   alternatives: DictDraft[]
+  // True when the query matched this entry directly or as an inflected form ("went" → "to go").
+  exact?: boolean
 }
 
 export interface Dictionary {
@@ -21,31 +23,39 @@ export interface Dictionary {
 }
 
 const CYRILLIC = /[а-яё]/i
-const SPLIT_PRONOUNS = new Set(['it', 'them', 'him', 'her', 'me', 'us', 'you', 'this', 'that', 'myself', 'yourself', 'himself', 'herself', 'ourselves', 'themselves'])
+const SPLIT_PRONOUNS = new Set<string>(SPLIT_OBJECT_WORDS)
+const VALID_POS = new Set<string>(PARTS_OF_SPEECH)
+const VALID_CEFR = new Set<string>(CEFR_LEVELS)
 
 const foldRu = (s: string) => s.toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim()
 
 function toEntry(row: unknown): DictDraft | null {
   if (!Array.isArray(row) || row.length < 3) return null
-  const [term, pos, translations, ipa, cefr, exText, exRu, note] = row as unknown[]
-  if (typeof term !== 'string' || typeof pos !== 'string' || !Array.isArray(translations)) return null
-  if (!(PARTS_OF_SPEECH as readonly string[]).includes(pos)) return null
-  const validCefr = typeof cefr === 'string' && (CEFR_LEVELS as readonly string[]).includes(cefr) ? (cefr as Cefr) : null
-  const examples = typeof exText === 'string' && exText.trim()
-    ? [{ text: exText, translation: typeof exRu === 'string' && exRu.trim() ? exRu : null }]
+  const [rawTerm, rawPos, rawTrs, rawIpa, rawCefr, rawEx, rawExRu, rawNote] = row as unknown[]
+  if (typeof rawTerm !== 'string' || typeof rawPos !== 'string' || !VALID_POS.has(rawPos) || !Array.isArray(rawTrs)) return null
+  const term = rawTerm.trim()
+  if (!term || term.length > LIMITS.term) return null
+  const translations: string[] = []
+  for (const t of rawTrs) {
+    if (typeof t !== 'string') continue
+    const s = t.trim()
+    if (s && s.length <= LIMITS.translation && !translations.includes(s)) translations.push(s)
+  }
+  if (!translations.length) return null
+  const exText = typeof rawEx === 'string' ? rawEx.trim() : ''
+  const examples = exText && exText.length <= LIMITS.example
+    ? [{ text: exText, translation: typeof rawExRu === 'string' && rawExRu.trim() ? rawExRu.trim() : null }]
     : []
-  const c = cleanWord({
+  const note = typeof rawNote === 'string' && rawNote.trim() ? rawNote.trim().slice(0, LIMITS.note) : null
+  return {
     term,
-    pos: pos as PartOfSpeech,
-    translations: translations.filter((t): t is string => typeof t === 'string'),
-    ipa: typeof ipa === 'string' ? ipa : null,
+    pos: rawPos as PartOfSpeech,
+    translations: translations.slice(0, LIMITS.translations),
+    ipa: typeof rawIpa === 'string' ? cleanIpa(rawIpa) : null,
     examples,
-    note: typeof note === 'string' ? note : null,
-    cefr: validCefr,
-  })
-  if ('error' in c) return null
-  const { tags: _t, ...draft } = c.word
-  return draft
+    note,
+    cefr: typeof rawCefr === 'string' && VALID_CEFR.has(rawCefr) ? (rawCefr as Cefr) : null,
+  }
 }
 
 function cloneDraft(d: DictDraft): DictDraft {
@@ -56,7 +66,7 @@ function cloneDraft(d: DictDraft): DictDraft {
   }
 }
 
-function packMatch(senses: DictDraft[], preferVerb = false, hint?: string): DictMatch | null {
+function packMatch(senses: DictDraft[], preferVerb = false, hint?: string, exact = false): DictMatch | null {
   if (!senses.length) return null
   let ordered = senses
   const h = hint ? foldRu(hint) : ''
@@ -74,6 +84,7 @@ function packMatch(senses: DictDraft[], preferVerb = false, hint?: string): Dict
   return {
     draft: cloneDraft(first!),
     alternatives: rest.slice(0, 3).map(cloneDraft),
+    ...(exact ? { exact: true } : {}),
   }
 }
 
@@ -190,7 +201,7 @@ export function parseDictionary(input: Buffer | string): Dictionary {
       for (const k of cands.slice(1)) {
         for (const s of byKey.get(k) ?? []) extra.push(s)
       }
-      return packMatch([...primary, ...extra], preferVerb, hint)
+      return packMatch([...primary, ...extra], preferVerb, hint, true)
     },
 
     search(query: string, limit = 8): DictMatch[] {
@@ -235,7 +246,8 @@ export function parseDictionary(input: Buffer | string): Dictionary {
         if (pickedKeys.length < cap && !pickedKeys.includes(k)) pickedKeys.push(k)
       }
 
-      for (const k of candidateKeys(raw)) addKey(k)
+      const exactKeys = new Set(candidateKeys(raw))
+      for (const k of exactKeys) addKey(k)
 
       if (pickedKeys.length < cap && qNorm.length >= 2) {
         for (const k of keysInOrder) {
@@ -251,7 +263,7 @@ export function parseDictionary(input: Buffer | string): Dictionary {
       }
 
       return pickedKeys
-        .map((k, idx) => packMatch(byKey.get(k) ?? [], idx === 0 && preferVerb))
+        .map((k, idx) => packMatch(byKey.get(k) ?? [], idx === 0 && preferVerb, undefined, exactKeys.has(k)))
         .filter((m): m is DictMatch => m !== null)
     },
   }

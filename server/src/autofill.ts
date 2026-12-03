@@ -115,7 +115,11 @@ const SENSE = {
   properties: {
     term: { type: 'string', description: 'Dictionary base form; verbs with "to" ("to frown"), phrasal verbs and idioms as a whole.' },
     pos: { type: 'string', enum: [...PARTS_OF_SPEECH] },
-    translations: { type: 'array', items: { type: 'string' }, description: 'Natural translations, most common first; 1-5.' },
+    translations: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'Natural translations, most common first; 1-5. Shown on the front of reverse cards: never include target-language words, pronunciation, stress, or collocations — put those in note.',
+    },
     ipa: nullable({ type: 'string', description: 'General American IPA without slashes.' }),
     examples: {
       type: 'array',
@@ -151,7 +155,7 @@ export function systemPrompt(deck: Pick<Deck, 'targetLang' | 'nativeLang'>): str
 Given a ${target} term (and maybe a hint about the intended sense), return:
 - term: the dictionary base form (verbs as "to …"; keep phrasal verbs and idioms whole; fix obvious typos);
 - pos: its part of speech;
-- translations: natural ${native} equivalents a native speaker would use, most frequent first, 1–5, no explanations;
+- translations: natural ${native} equivalents a native speaker would use, most frequent first, 1–5, no explanations (shown on the front of ${native}→${target} cards, so never include ${target} words, pronunciation, stress, or collocations here — put those in note);
 - ipa: General American pronunciation in IPA, without slashes (pick General American consistently, never British);
 - examples: 1–2 natural, everyday ${target} sentences using the term, each with a ${native} translation;
 - note: a concise usage note in ${native} (register, typical collocations, false friends) or null;
@@ -199,6 +203,8 @@ export interface AutofillResult {
   // The deck already has this term (same normalised term and part of speech).
   duplicate: Word | null
   source?: 'openai' | 'dictionary'
+  // Dictionary search: true when the query matched the term or an inflected form directly.
+  exact?: boolean
 }
 
 function usageToday(db: Db, userId: string, day: string): number {
@@ -323,6 +329,7 @@ export function dictionaryAutofill(ctx: AppContext, user: User, deck: Deck, inpu
     freqRank: lex.rank(draft.term),
     duplicate: findDuplicate(ctx.db, user.id, deck.id, draft.term, draft.pos),
     source: 'dictionary',
+    exact: true,
   }
 }
 
@@ -339,6 +346,7 @@ export function dictionarySearch(ctx: AppContext, user: User, deck: Deck, query:
     freqRank: lex.rank(m.draft.term),
     duplicate: findDuplicate(ctx.db, user.id, deck.id, m.draft.term, m.draft.pos),
     source: 'dictionary' as const,
+    ...(m.exact ? { exact: true } : {}),
   }))
   return { available: true, entries }
 }

@@ -57,6 +57,11 @@
     color: color-mix(in srgb, var(--accent) 55%, var(--bg));
     transition: background-color var(--t-fast) ease;
   }
+  :global(:root[data-style='mono']) .act {
+    color: var(--bg);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
   .act:active {
     background: color-mix(in srgb, var(--bg) 14%, transparent);
   }

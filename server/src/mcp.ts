@@ -21,7 +21,7 @@ import { userDayOptions, type User } from './users.ts'
 
 const INSTRUCTIONS = `Mnemosyne is the user's spaced-repetition app (FSRS). The user is a Russian speaker learning English.
 
-Decks are big containers ("English", "History") holding cards of mixed types: words (only in a deck with languages, e.g. English terms with Russian translations), question/answer facts, and grammar rules (facts with an exercise pool, reviewed through a few exercises at a time). The user reviews one deck at a time. Subjects inside a deck are tags, not decks: a tag with "/" is a path ("Grammar/Tenses", "Books/<title>"), and a tag in a search or filter also takes the tags under it. Add to an existing deck with the subject as a tag; create a deck only when the user asks for one.
+Decks are big containers ("English", "History") holding cards of mixed types: words (only in a deck with languages, e.g. English terms with Russian translations), question/answer facts, and grammar rules (facts with an exercise pool, reviewed through a few exercises at a time). The user reviews one deck at a time. Subjects inside a deck are tags, not decks: a tag with "/" is a path ("Grammar/Tenses", "Books/<title>", "Articles/<publication>"), and a tag in a search or filter also takes the tags under it (case-insensitively). Reuse the deck's existing tags from list_decks; keep tags short and reusable — never add generic filler tags like "vocab" or "notes", and never put full article headlines into a tag. Add to an existing deck with the subject as a tag; create a deck only when the user asks for one.
 
 There is no inbox: everything you add is active at once (studied within the deck's new cards per day), and your words and facts get the tag "claude". Add what the user asked for, not more. A card the user doesn't want is dropped (status rejected): never shown again but kept, so the duplicate check still sees it — don't propose it again. Prefer drop or suspend to delete.
 
@@ -62,7 +62,7 @@ const fields = {
   })).max(5).optional().describe('1–2 short natural examples; the first one is shown on the cards.'),
   note: z.string().max(2000).optional().describe('Short usage note in Russian: register, collocations, pitfalls.'),
   cefr: cefr.optional().describe('CEFR level estimate.'),
-  tags: z.array(z.string()).max(30).optional().describe('Short tags, e.g. the subject or the book or article the word came from; "/" makes a path ("Books/<title>").'),
+  tags: z.array(z.string()).max(30).optional().describe('Short reusable tags ("Books/<title>", "Articles/<publication>", subject); reuse existing deck tags, never article headlines or generic filler like "vocab".'),
 }
 
 const FACT_RULES = 'Front: one question with one clear answer, standalone (no "as above"). Back: the answer in Markdown — a few sentences or a short "-" / "1." list; **bold** the key point, `code` for identifiers, ``` fenced blocks only for short code. One idea per card: split a big topic into several facts rather than one long answer.'
@@ -70,7 +70,7 @@ const FACT_RULES = 'Front: one question with one clear answer, standalone (no "a
 const factFields = {
   front: z.string().min(1).max(2000).describe('The question, Markdown. Unique per deck (case, spacing and the final "?" ignored).'),
   back: z.string().min(1).max(20000).describe('The answer, Markdown.'),
-  tags: z.array(z.string()).max(30).optional().describe('Short tags, e.g. the note or source it came from.'),
+  tags: z.array(z.string()).max(30).optional().describe('Short reusable tags (e.g. subject or source path); reuse existing deck tags, never generic filler like "notes".'),
 }
 
 const factBrief = (f: FactItem) => ({

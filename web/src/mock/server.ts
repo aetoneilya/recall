@@ -35,7 +35,11 @@ import {
   type FacetItem,
   formsLine,
   facetOptions,
+  foldTagCounts,
   inReviewFilter,
+  isTagDescendant,
+  renamedTag,
+  tagKey,
   tagMatches,
   type QueueItem,
   type Rating,
@@ -546,11 +550,11 @@ function deckCounts(deck: MockDeck, now: Date) {
   }
 }
 
-// Tags in use in a deck (active cards), most used first.
+// Tags in use in a deck (active cards), case-folded, most used first.
 function deckTags(deckId: string) {
   const m = new Map<string, number>()
   for (const o of [...db.words, ...db.facts]) if (o.deckId === deckId && o.status === 'active') for (const t of o.tags) m.set(t, (m.get(t) ?? 0) + 1)
-  return [...m].map(([tag, n]) => ({ tag, n })).sort((a, b) => b.n - a.n || a.tag.localeCompare(b.tag))
+  return foldTagCounts([...m].map(([tag, n]) => ({ tag, n })))
 }
 
 // "What to review": today's count under the draft, and the deck's options
@@ -1474,15 +1478,27 @@ function handle(method: string, url: URL, body: unknown): unknown {
       const from = String(parts[3] === 'rename' ? B.from ?? '' : B.tag ?? '').trim()
       const to = String(B.to ?? '').trim()
       if (!from || (parts[3] === 'rename' && (!to || to === from))) throw new Fail(400, 'from and to are needed, and must differ')
-      if (parts[3] === 'rename' && tagMatches(from, to)) throw new Fail(400, `"${to}" is under "${from}": a tag can't move into itself`)
-      const merged = parts[3] === 'rename' && [...db.words, ...db.facts].some((x) => x.deckId === d.id && x.tags.some((t) => tagMatches(to, t)))
+      if (parts[3] === 'rename' && isTagDescendant(from, to)) throw new Fail(400, `"${to}" is under "${from}": a tag can't move into itself`)
+      const merged = parts[3] === 'rename' && tagKey(from) !== tagKey(to) && [...db.words, ...db.facts].some((x) => x.deckId === d.id && x.tags.some((t) => tagMatches(to, t)))
       const out = { cards: 0, words: 0, facts: 0, merged }
       for (const x of [...db.words, ...db.facts]) {
         if (x.deckId !== d.id || !x.tags.some((t) => tagMatches(from, t))) continue
         const next: string[] = []
+        const idx = new Map<string, number>()
         for (const t of x.tags) {
-          const r = !tagMatches(from, t) ? t : parts[3] === 'rename' ? to + t.slice(from.length) : null
-          if (r !== null && !next.includes(r)) next.push(r)
+          if (!tagMatches(from, t)) {
+            if (!idx.has(tagKey(t))) {
+              idx.set(tagKey(t), next.length)
+              next.push(t)
+            }
+          } else if (parts[3] === 'rename') {
+            const r = renamedTag(t, from, to) ?? t
+            const at = idx.get(tagKey(r))
+            if (at === undefined) {
+              idx.set(tagKey(r), next.length)
+              next.push(r)
+            } else next[at] = r
+          }
         }
         x.tags = next
         x.updatedAt = now.toISOString()

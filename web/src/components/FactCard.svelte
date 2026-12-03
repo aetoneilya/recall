@@ -29,7 +29,7 @@
 <article class="card" class:revealed>
   <div class="context">
     <span class="kind">Q&amp;A</span>
-    <CardTags tags={item.fact.tags} lead={false} />
+    <CardTags tags={item.fact.tags} />
     {#if isNew}<span class="new">New</span>{/if}
   </div>
   {#if revealed && onedit}
@@ -71,26 +71,22 @@
     font-size: 13px;
     line-height: 18px;
     color: var(--muted);
+    transition: padding-left var(--t-fast) var(--ease-out);
   }
   .kind {
-    font: 600 11px/1.25 var(--mono);
-    letter-spacing: 0.03em;
-    padding: 2px 6px;
-    border-radius: 4px;
-    color: var(--text);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
+    font: 600 11px/1.2 var(--mono);
+    letter-spacing: 0.04em;
+    color: var(--muted);
   }
   .new {
     margin-left: 2px;
     padding: 2px 6px;
     border-radius: 4px;
-    font: 600 10.5px/1.2 var(--mono);
+    font: 600 10px/1.15 var(--mono);
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--c-new);
     background: color-mix(in srgb, var(--c-new) 12%, var(--surface));
-    border: 1px solid color-mix(in srgb, var(--c-new) 24%, transparent);
   }
 
   /* The question sits a little way down and stays put when the answer

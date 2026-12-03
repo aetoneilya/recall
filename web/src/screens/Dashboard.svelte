@@ -112,9 +112,14 @@
         {#if change !== null}<div class="change" class:up={change > 0}>{change > 0 ? '+' : change < 0 ? '−' : '±'}{fmt(Math.abs(change))} known in 30 days</div>{/if}
         <div class="levels">
           {#if cur.cefr.level}<span class="cefr">{cur.cefr.level.id}</span>{:else}<span class="cefr dim">pre-A1</span>{/if}
-          <span class="next">
-            {#if cur.cefr.next}next: {cur.cefr.next.id} at {fmt(cur.cefr.next.size)}{:else}top of the learner scale{/if}
-          </span>
+          {#if cur.cefr.next}
+            {@const lo = cur.cefr.level?.size ?? 0}
+            {@const fill = Math.min(1, Math.max(0.04, (cur.adjusted - lo) / Math.max(1, cur.cefr.next.size - lo)))}
+            <div class="cefr-bar" aria-hidden="true"><i style="transform: scaleX({fill})"></i></div>
+            <span class="next">{cur.cefr.next.id} · {fmt(cur.cefr.next.size)}</span>
+          {:else}
+            <span class="next">top of the learner scale</span>
+          {/if}
         </div>
         <p class="native">≈ {fmt(cur.nativeEquivalent.value)} as natives count</p>
         <p class="explain">
@@ -250,6 +255,7 @@
 <style>
   .panel {
     background: var(--surface);
+    border: 1px solid var(--border);
     border-radius: var(--radius-m);
     padding: 14px;
   }
@@ -259,7 +265,8 @@
     flex-direction: column;
   }
   .big {
-    font-size: 48px;
+    font-family: var(--font-display);
+    font-size: 46px;
     line-height: 1.05;
     font-weight: 700;
     letter-spacing: -0.03em;
@@ -285,21 +292,37 @@
     margin-top: 14px;
   }
   .cefr {
-    padding: 3px 10px;
-    border-radius: 8px;
+    padding: 3px 9px;
+    border-radius: 6px;
     background: var(--accent-soft);
+    border: 1px solid var(--accent-ring);
     color: var(--accent);
-    font-weight: 700;
-    font-size: 15px;
+    font: 700 13.5px/1.15 var(--mono);
   }
   .cefr.dim {
     color: var(--muted);
     background: var(--surface-2);
+    border-color: var(--border);
+  }
+  .cefr-bar {
+    flex: 1;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  .cefr-bar i {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--accent);
+    transform-origin: left;
   }
   .next {
-    font-size: 14px;
+    font: 500 12.5px/1.2 var(--mono);
     color: var(--muted);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .native {
     margin: 10px 0 0;
@@ -382,22 +405,24 @@
   }
   .tile {
     background: var(--surface);
-    border-radius: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-m);
     padding: 10px 6px 9px;
     display: flex;
     flex-direction: column;
     align-items: center;
     text-align: center;
+    gap: 2px;
     min-width: 0;
   }
   .tile b {
-    font-size: 19px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
+    font: 600 18px/1.15 var(--mono);
     font-variant-numeric: tabular-nums;
   }
   .tile span {
-    font-size: 12px;
+    font: 500 10.5px/1.2 var(--mono);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
     color: var(--muted);
   }
 

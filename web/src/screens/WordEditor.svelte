@@ -369,7 +369,7 @@
     flex: none;
     padding: 10px calc(16px + var(--sar)) 10px calc(16px + var(--sal));
     background: var(--bg);
-    box-shadow: inset 0 0.5px 0 var(--hairline);
+    border-top: 1px solid var(--border);
   }
   .bar-row {
     display: flex;

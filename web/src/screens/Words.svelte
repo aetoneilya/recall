@@ -393,7 +393,7 @@
     padding-bottom: 96px;
   }
   .total {
-    font-size: 15px;
+    font: 500 14px/1 var(--mono);
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
@@ -413,54 +413,57 @@
   }
   .search input {
     padding-left: 38px;
-    border-radius: 12px;
+    border-radius: var(--radius-m);
     background: var(--surface-2);
-    border-color: transparent;
+    border-color: var(--border);
   }
   .search input:focus {
     background: var(--surface);
+    border-color: var(--accent);
   }
   .filters {
     display: flex;
     gap: 6px;
     overflow-x: auto;
-    margin: 0 -16px 12px;
-    padding: 0 16px 2px;
+    margin: 2px -16px 12px;
+    padding: 4px 16px;
     scrollbar-width: none;
   }
   .filters::-webkit-scrollbar {
     display: none;
   }
-  /* A native select under a chip: one tap opens the system picker. */
+  /* A native select under a crisp bordered chip: one tap opens the system picker. */
   .pick {
     position: relative;
     flex: none;
     display: inline-flex;
     align-items: center;
-    height: 40px;
-    padding: 0 26px 0 12px;
-    border-radius: 16px;
+    height: 34px;
+    padding: 0 25px 0 11px;
+    border-radius: var(--radius-s);
     background: var(--surface);
+    border: 1px solid var(--border);
     color: var(--muted);
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 500;
     white-space: nowrap;
   }
   .pick::after {
     content: '';
     position: absolute;
-    right: 11px;
-    top: 13px;
-    width: 6px;
-    height: 6px;
+    right: 10px;
+    top: 11px;
+    width: 5.5px;
+    height: 5.5px;
     border-right: 1.5px solid currentColor;
     border-bottom: 1.5px solid currentColor;
     transform: rotate(45deg);
     opacity: 0.7;
   }
   .pick.on {
-    background: var(--accent);
-    color: var(--accent-text);
+    background: var(--accent-soft);
+    border-color: var(--accent-ring);
+    color: var(--accent);
   }
   .pick select {
     position: absolute;
@@ -488,7 +491,8 @@
     min-width: 0;
   }
   .term {
-    font-weight: 600;
+    font-family: var(--font-word);
+    font-weight: var(--word-list-weight, 600);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -496,8 +500,7 @@
   }
   .pos {
     flex: none;
-    font-size: 13px;
-    font-style: italic;
+    font: italic 400 13.5px/1.2 var(--font-serif);
     color: var(--faint);
   }
   .status {
@@ -562,8 +565,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--accent-text);
-    background: var(--accent);
+    color: var(--cta-text);
+    background: var(--cta);
     box-shadow: var(--shadow-lift);
     transition: transform var(--t-press) var(--ease-out);
   }
@@ -579,7 +582,7 @@
     display: flex;
     gap: 6px;
     overflow-x: auto;
-    margin: -7px -16px 1px;
+    margin: -6px -16px 2px;
     padding: 7px 16px;
     scrollbar-width: none;
   }
@@ -590,12 +593,12 @@
     position: relative;
     flex: none;
     height: 30px;
-    padding: 0 12px;
-    border-radius: 15px;
-    font-size: 14px;
+    padding: 0 11px;
+    border-radius: 999px;
+    font-size: 13.5px;
     font-weight: 500;
     color: var(--muted);
-    box-shadow: inset 0 0 0 1px var(--hairline);
+    border: 1px solid var(--border);
     font-variant-numeric: tabular-nums;
   }
   .types button::after {
@@ -604,13 +607,13 @@
     inset: -7px -3px;
   }
   .types button b {
-    font-weight: 600;
+    font: 600 11.5px/1 var(--mono);
     color: var(--faint);
   }
   .types button.on {
     color: var(--accent);
     background: var(--accent-soft);
-    box-shadow: none;
+    border-color: var(--accent-ring);
   }
   .types button.on b {
     color: inherit;
@@ -620,6 +623,7 @@
     min-height: 60px;
   }
   .q {
+    font-family: var(--font-display);
     font-weight: 600;
     line-height: 1.35;
     display: -webkit-box;
@@ -630,7 +634,7 @@
     overflow-wrap: anywhere;
   }
   .q :global(code) {
-    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-family: var(--mono);
     font-size: 0.86em;
     font-weight: 500;
   }
@@ -684,12 +688,18 @@
     gap: 12px;
     width: 100%;
     min-height: 52px;
-    padding: 8px 14px;
-    margin: 0 0 10px;
-    border-radius: 14px;
+    padding: 9px 14px;
+    margin: 2px 0 10px;
+    border-radius: var(--radius-m);
+    border: 1px solid var(--border);
     text-align: left;
     color: var(--accent);
     background: var(--surface);
+    transition: background-color var(--t-fast) ease;
+  }
+  .handbook:active {
+    background: var(--surface-2);
+    transition-duration: 0ms;
   }
   .handbook .grow {
     flex: 1;
@@ -701,15 +711,6 @@
     font-size: 13px;
     font-weight: 400;
     color: var(--muted);
-  }
-  /* The pill keeps its size; the tap area is 44px tall. */
-  .types button {
-    position: relative;
-  }
-  .types button::after {
-    content: '';
-    position: absolute;
-    inset: -6px -2px;
   }
   .tag i {
     font-style: normal;

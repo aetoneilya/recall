@@ -1,7 +1,7 @@
 // Hierarchical tags ("Grammar/Articles & nouns") as a tree for the filter
 // UIs. Tags drill down: every selected tag narrows the cards (AND), a
 // parent tag standing for "any tag under it".
-import { tagAncestors, tagLeaf, tagMatches } from '@recall/core'
+import { canonicalTagPaths, isTagDescendant, tagAncestors, tagKey, tagLeaf, tagMatches } from '@recall/core'
 
 export interface TagNode {
   path: string
@@ -16,14 +16,18 @@ export interface TagNode {
 // with two of them counts twice). `count(path)` overrides both when the
 // caller has the cards.
 export function tagTree(tags: { value: string; n: number }[], count?: (path: string) => number): TagNode[] {
+  const allPaths = tags.flatMap((t) => [...tagAncestors(t.value), t.value])
+  const canon = canonicalTagPaths(allPaths)
   const nodes = new Map<string, TagNode>()
-  const exact = new Set(tags.map((t) => t.value))
+  const exact = new Set(tags.map((t) => tagKey(t.value)))
   const roots: TagNode[] = []
-  const node = (path: string): TagNode => {
-    let x = nodes.get(path)
+  const node = (rawPath: string): TagNode => {
+    const k = tagKey(rawPath)
+    let x = nodes.get(k)
     if (x) return x
+    const path = canon.get(k) ?? rawPath
     x = { path, name: tagLeaf(path), n: 0, children: [] }
-    nodes.set(path, x)
+    nodes.set(k, x)
     const parent = tagAncestors(path).at(-1)
     if (parent) node(parent).children.push(x)
     else roots.push(x)
@@ -31,7 +35,7 @@ export function tagTree(tags: { value: string; n: number }[], count?: (path: str
   }
   for (const t of tags) {
     node(t.value).n += t.n
-    for (const p of tagAncestors(t.value)) if (!exact.has(p)) nodes.get(p)!.n += t.n
+    for (const p of tagAncestors(t.value)) if (!exact.has(tagKey(p))) nodes.get(tagKey(p))!.n += t.n
   }
   if (count) for (const x of nodes.values()) x.n = count(x.path)
   const sort = (xs: TagNode[]) => {
@@ -46,8 +50,8 @@ export type TagState = 'on' | 'mixed' | 'off'
 
 // 'on': selected itself; 'mixed': something under it is.
 export function tagState(selected: readonly string[], path: string): TagState {
-  if (selected.includes(path)) return 'on'
-  if (selected.some((s) => s.startsWith(`${path}/`))) return 'mixed'
+  if (selected.some((s) => tagKey(s) === tagKey(path))) return 'on'
+  if (selected.some((s) => isTagDescendant(path, s))) return 'mixed'
   return 'off'
 }
 
@@ -55,7 +59,7 @@ export function tagState(selected: readonly string[], path: string): TagState {
 // under it is picked (AND), so it gives way; tapping a mixed parent widens
 // to all of it, so the picks under it give way too.
 export function toggleTag(selected: readonly string[], path: string): string[] {
-  if (selected.includes(path)) return selected.filter((s) => s !== path)
+  if (selected.some((s) => tagKey(s) === tagKey(path))) return selected.filter((s) => tagKey(s) !== tagKey(path))
   return [...selected.filter((s) => !tagMatches(s, path) && !tagMatches(path, s)), path]
 }
 

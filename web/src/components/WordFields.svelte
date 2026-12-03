@@ -138,7 +138,7 @@
   }
   .box {
     padding: 6px;
-    border-radius: 12px;
+    border-radius: var(--radius-m);
     background: var(--surface);
     border: 1px solid var(--border);
   }
@@ -154,17 +154,20 @@
     color: var(--faint);
   }
   .slash {
-    font-size: 19px;
+    font-family: var(--mono);
+    font-size: 17px;
     padding: 0 2px;
   }
   .ipa {
+    font-family: var(--mono);
+    font-size: 15.5px;
     letter-spacing: 0.01em;
   }
   .example {
     position: relative;
     display: flex;
     flex-direction: column;
-    border-radius: 12px;
+    border-radius: var(--radius-m);
     background: var(--surface);
     border: 1px solid var(--border);
     overflow: hidden;
@@ -181,7 +184,7 @@
     background: color-mix(in srgb, var(--accent) 5%, transparent);
   }
   .example .tr {
-    border-top: 0.5px solid var(--hairline);
+    border-top: 1px solid var(--border);
     font-size: 16px;
     color: var(--muted);
   }
@@ -201,10 +204,11 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    min-height: 40px;
+    min-height: 38px;
     padding: 0 12px;
-    border-radius: 10px;
-    font-size: 15px;
+    border-radius: var(--radius-s);
+    border: 1px solid var(--border);
+    font-size: 14.5px;
     font-weight: 500;
     color: var(--accent);
     background: var(--surface);

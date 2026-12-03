@@ -4,7 +4,7 @@ import {
   CEFR_LEVELS, PARTS_OF_SPEECH,
   type Cefr, type Direction, type Example, type PartOfSpeech, type VerbForms, type Word,
 } from './types.ts'
-import { cleanTag } from './tags.ts'
+import { dedupeTags } from './tags.ts'
 
 // "began · begun", "learned / learnt · learned / learnt": variants by " / ",
 // past · participle. Word cards and the irregular-verbs pack's facts.
@@ -213,11 +213,7 @@ export function cleanWord(input: WordInput): { word: CleanWord } | { error: stri
   if (examples.length > LIMITS.examples) return { error: `at most ${LIMITS.examples} examples` }
   const note = input.note?.trim() || null
   if (note && note.length > LIMITS.note) return { error: `note is longer than ${LIMITS.note} characters` }
-  const tags: string[] = []
-  for (const t of input.tags ?? []) {
-    const s = cleanTag(t, LIMITS.tag)
-    if (s && !tags.includes(s)) tags.push(s)
-  }
+  const tags = dedupeTags(input.tags, LIMITS.tag)
   if (tags.length > LIMITS.tags) return { error: `at most ${LIMITS.tags} tags` }
   const cefr = input.cefr ?? null
   if (cefr !== null && !CEFR_LEVELS.includes(cefr)) return { error: `unknown CEFR level ${cefr}` }

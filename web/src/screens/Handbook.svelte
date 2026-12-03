@@ -154,9 +154,19 @@
     height: 44px;
     padding: 0 12px;
     margin-bottom: 12px;
-    border-radius: 12px;
-    background: var(--surface);
+    border-radius: var(--radius-m);
+    border: 1px solid var(--border);
+    background: var(--surface-2);
     color: var(--faint);
+    transition:
+      background-color var(--t-fast) ease,
+      border-color var(--t-fast) ease,
+      box-shadow var(--t-fast) ease;
+  }
+  .search:focus-within {
+    background: var(--surface);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-ring);
   }
   .search input {
     flex: 1;
@@ -171,7 +181,7 @@
     gap: 10px;
   }
   /* The title takes the row, so the level and chevron sit at the right edge on one line too. */
-  .topic .grow {
+  .grow {
     flex: 1;
     min-width: 0;
   }
@@ -190,6 +200,7 @@
   .sheet-md {
     padding: 16px 18px;
     border-radius: var(--radius);
+    border: 1px solid var(--border);
     background: var(--surface);
     box-shadow: var(--shadow);
     font-size: 16px;
@@ -222,6 +233,7 @@
     padding: 10px 16px;
     text-align: left;
     font: inherit;
+    font-family: var(--font-display);
     font-weight: 600;
     color: inherit;
   }

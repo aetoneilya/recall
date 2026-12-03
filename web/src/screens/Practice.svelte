@@ -23,7 +23,8 @@
   // "Go over them once more": just the cards missed today, which the server
   // lists first (once this device's ratings are up); else the usual 20.
   const missed = Number(q.get('missed')) || 0
-  const title = q.get('title') ?? (factId ? 'Practice' : `Practice · ${session.decks[deckId]?.name ?? ''}`)
+  const deckTitle = $derived(session.decks[deckId]?.name)
+  const title = $derived(q.get('title') ?? (factId || !deckTitle ? 'Practice' : `Practice · ${deckTitle}`))
 
   let queue = $state.raw<QueueItem[]>([])
   let loaded = $state(false)
@@ -193,7 +194,7 @@
     height: 100%;
     display: flex;
     flex-direction: column;
-    padding: 0 calc(12px + var(--sar)) 0 calc(12px + var(--sal));
+    padding: calc(var(--sat) + 8px) calc(12px + var(--sar)) 0 calc(12px + var(--sal));
   }
   .top {
     flex: none;
@@ -241,6 +242,10 @@
   }
   .end h2 {
     margin: 6px 0 0;
+    font-family: var(--font-display);
+    font-size: 26px;
+    line-height: 1.15;
+    letter-spacing: -0.024em;
   }
   .end .muted {
     margin: 0 0 12px;
@@ -262,12 +267,18 @@
   }
   .show {
     width: 100%;
-    height: 66px;
-    border-radius: 18px;
+    height: 64px;
+    border-radius: var(--radius-btn);
+    border: 1px solid var(--border-strong);
     background: var(--surface);
     font-weight: 600;
-    font-size: 17px;
-    box-shadow: var(--shadow);
+    font-size: 16.5px;
+    letter-spacing: -0.01em;
+    box-shadow: var(--shadow), inset 0 -2px 0 color-mix(in srgb, var(--text) 4%, transparent);
+    transition: transform var(--t-press) var(--ease-out);
+  }
+  .show:active:not(:disabled) {
+    transform: scale(0.97);
   }
   .show:disabled {
     color: var(--muted);
@@ -277,40 +288,46 @@
   .bar {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 8px;
+    gap: 7px;
   }
   .rate {
-    height: 66px;
-    border-radius: 18px;
+    --c: var(--text);
+    height: 64px;
+    border-radius: var(--radius-btn);
+    border: 1px solid color-mix(in srgb, var(--c) 26%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 14%, transparent);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
+    gap: 3px;
     font-weight: 650;
-    font-size: 16px;
+    font-size: 15.5px;
+    letter-spacing: -0.015em;
     transition: transform var(--t-press) var(--ease-out);
   }
   .rate:active {
     transform: scale(0.95);
   }
   .rate small {
-    font-size: 12px;
-    font-weight: 500;
-    opacity: 0.75;
+    font: 500 11.5px/1.2 var(--mono);
+    opacity: 0.85;
   }
   .rate.again {
+    --c: var(--again);
     color: var(--again);
     background: var(--again-bg);
   }
   .rate.good {
+    --c: var(--good);
     color: var(--good);
     background: var(--good-bg);
+    border-color: color-mix(in srgb, var(--good) 36%, transparent);
   }
   .left {
     margin: 8px 0 0;
     text-align: center;
-    font-size: 12.5px;
+    font: 500 12px/1.2 var(--mono);
     color: var(--faint);
     font-variant-numeric: tabular-nums;
   }

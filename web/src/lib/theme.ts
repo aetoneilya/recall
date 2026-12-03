@@ -1,25 +1,53 @@
-// Manual light/dark override and visual palette style on top of
-// prefers-color-scheme. Telegram sets data-theme and inline colours itself.
+// Manual light/dark override, visual colour palette, and word typeface on top
+// of prefers-color-scheme. Telegram sets data-theme and inline colours itself,
+// while word-font stays active everywhere.
 export type ThemeChoice = 'auto' | 'light' | 'dark'
-export type StyleChoice = 'atelier' | 'lexicon' | 'swiss' | 'botanical'
+export type StyleChoice = 'nordic' | 'indigo' | 'berry' | 'mono'
+export type WordFontChoice = 'sans' | 'serif' | 'rounded' | 'mono'
 
 export interface StyleMeta {
   id: StyleChoice
   name: string
   note: string
   bg: [light: string, dark: string]
-  dots: [paper: string, card: string, accent: string]
+  dots: [paper: string, night: string, accent: string]
 }
 
+export interface WordFontMeta {
+  id: WordFontChoice
+  label: string
+}
+
+export const DEFAULT_STYLE: StyleChoice = 'nordic'
+export const DEFAULT_WORD_FONT: WordFontChoice = 'sans'
+
 export const STYLES: readonly StyleMeta[] = [
-  { id: 'atelier', name: 'Atelier', note: 'Warm stone & espresso', bg: ['#f4f2ed', '#141312'], dots: ['#f4f2ed', '#fcfbf9', '#26221e'] },
-  { id: 'lexicon', name: 'Lexicon', note: 'Vellum & serif headwords', bg: ['#f6f0e5', '#161311'], dots: ['#f6f0e5', '#fffdf8', '#6e2b4e'] },
-  { id: 'swiss', name: 'Swiss', note: 'Studio grid & cobalt', bg: ['#eceef2', '#0e1014'], dots: ['#eceef2', '#ffffff', '#363ad4'] },
-  { id: 'botanical', name: 'Botanical', note: 'Sage linen & dusk ink', bg: ['#edf1ec', '#111614'], dots: ['#edf1ec', '#fafbf9', '#4c458c'] },
+  { id: 'nordic', name: 'Nordic Slate', note: 'Cool slate & cornflower', bg: ['#f4f6f9', '#11141c'], dots: ['#f4f6f9', '#181d28', '#3568f5'] },
+  { id: 'indigo', name: 'Paper & Indigo', note: 'Warm ivory & iris', bg: ['#f6f5f0', '#131317'], dots: ['#f6f5f0', '#1b1b21', '#4f46e5'] },
+  { id: 'berry', name: 'Pearl & Berry', note: 'Pearl paper & rose-plum', bg: ['#f7f4f5', '#141216'], dots: ['#f7f4f5', '#1d1a20', '#b83560'] },
+  { id: 'mono', name: 'Monochrome', note: 'Pure ink & silver', bg: ['#f5f5f4', '#101012'], dots: ['#f5f5f4', '#919197', '#18181b'] },
 ]
 
+export const WORD_FONTS: readonly WordFontMeta[] = [
+  { id: 'sans', label: 'Sans' },
+  { id: 'serif', label: 'Serif' },
+  { id: 'rounded', label: 'Rounded' },
+  { id: 'mono', label: 'Mono' },
+]
+
+const LEGACY_STYLES: Record<string, StyleChoice> = {
+  atelier: 'indigo',
+  lexicon: 'berry',
+  swiss: 'nordic',
+  botanical: 'nordic',
+}
+
 export function isStyle(v: string | null | undefined): v is StyleChoice {
-  return v === 'atelier' || v === 'lexicon' || v === 'swiss' || v === 'botanical'
+  return v === 'nordic' || v === 'indigo' || v === 'berry' || v === 'mono'
+}
+
+export function isWordFont(v: string | null | undefined): v is WordFontChoice {
+  return v === 'sans' || v === 'serif' || v === 'rounded' || v === 'mono'
 }
 
 export function loadTheme(): ThemeChoice {
@@ -34,9 +62,20 @@ export function loadTheme(): ThemeChoice {
 export function loadStyle(): StyleChoice {
   try {
     const v = localStorage.getItem('style')
-    return isStyle(v) ? v : 'atelier'
+    if (isStyle(v)) return v
+    if (v && v in LEGACY_STYLES) return LEGACY_STYLES[v]!
+    return DEFAULT_STYLE
   } catch {
-    return 'atelier'
+    return DEFAULT_STYLE
+  }
+}
+
+export function loadWordFont(): WordFontChoice {
+  try {
+    const v = localStorage.getItem('wordFont')
+    return isWordFont(v) ? v : DEFAULT_WORD_FONT
+  } catch {
+    return DEFAULT_WORD_FONT
   }
 }
 
@@ -79,21 +118,39 @@ export function applyStyle(style: StyleChoice, persist = true) {
   }
   if (!persist) return
   try {
-    if (style === 'atelier') localStorage.removeItem('style')
+    if (style === DEFAULT_STYLE) localStorage.removeItem('style')
     else localStorage.setItem('style', style)
   } catch {
     // Storage unavailable; the choice lasts for this page load.
   }
 }
 
-// Startup hook: applies saved preferences, with optional ?theme= and ?style=
-// query overrides for transient previewing without touching localStorage.
+export function applyWordFont(font: WordFontChoice, persist = true) {
+  if (typeof document !== 'undefined') {
+    const root = document.documentElement
+    if (font === DEFAULT_WORD_FONT) delete root.dataset.wordFont
+    else root.dataset.wordFont = font
+  }
+  if (!persist) return
+  try {
+    if (font === DEFAULT_WORD_FONT) localStorage.removeItem('wordFont')
+    else localStorage.setItem('wordFont', font)
+  } catch {
+    // Storage unavailable; the choice lasts for this page load.
+  }
+}
+
+// Startup hook: applies saved preferences, with optional ?theme=, ?style= and
+// ?font= query overrides for transient previewing without touching localStorage.
 export function initAppearance(search = typeof location !== 'undefined' ? location.search : '') {
   const q = new URLSearchParams(search)
   const qt = q.get('theme')
   const qs = q.get('style')
+  const qf = q.get('font') ?? q.get('wordFont')
   const theme: ThemeChoice = qt === 'light' || qt === 'dark' || qt === 'auto' ? qt : loadTheme()
-  const style: StyleChoice = isStyle(qs) ? qs : loadStyle()
+  const style: StyleChoice = isStyle(qs) ? qs : (qs && qs in LEGACY_STYLES ? LEGACY_STYLES[qs]! : loadStyle())
+  const wordFont: WordFontChoice = isWordFont(qf) ? qf : loadWordFont()
   applyStyle(style, false)
   applyTheme(theme, false)
+  applyWordFont(wordFont, false)
 }

@@ -5,6 +5,7 @@
   import { directionName, posPlural, toggleIn, TYPE_NAMES } from '../lib/reviewFilter.ts'
   import { errorText } from '../lib/toast.svelte.ts'
   import type { ReviewOptions } from '../lib/types.ts'
+  import Icon from './Icon.svelte'
   import Sheet from './Sheet.svelte'
   import TagTree from './TagTree.svelte'
 
@@ -34,6 +35,7 @@
   let options = $state.raw<ReviewOptions | null>(null)
   let error = $state('')
   let saving = $state(false)
+  let tagsOpen = $state(true)
 
   // Options and the live count, refetched (debounced) as the draft changes.
   let seq = 0
@@ -84,8 +86,13 @@
       </div>
     {/if}
     {#if options.tags.length}
-      <div class="label">Tags</div>
-      <TagTree tags={options.tags} selected={draft?.tags ?? []} onchange={(tags) => (draft = { ...(draft ?? {}), tags })} />
+      <button type="button" class="label toggle" aria-expanded={tagsOpen} onclick={() => (tagsOpen = !tagsOpen)}>
+        <span>Tags{#if draft?.tags?.length} <b>{draft.tags.length}</b>{/if}</span>
+        <span class="chev" class:on={tagsOpen}><Icon name="chevron" size={13} stroke={2.2} /></span>
+      </button>
+      {#if tagsOpen}
+        <TagTree tags={options.tags} selected={draft?.tags ?? []} onchange={(tags) => (draft = { ...(draft ?? {}), tags })} />
+      {/if}
     {/if}
     {#if hasWords && (options.pos.length > 1 || draft?.pos?.length)}
       <div class="label">Words: part of speech</div>
@@ -133,6 +140,30 @@
     font-weight: 600;
     color: var(--muted);
   }
+  .label.toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 32px;
+    margin: 12px 0 4px;
+    padding: 0 2px;
+    text-align: left;
+  }
+  .label.toggle b {
+    margin-left: 4px;
+    font: 600 11px/1 var(--mono);
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .label.toggle .chev {
+    display: inline-flex;
+    color: var(--faint);
+    transition: transform var(--t-fast) var(--ease-out);
+  }
+  .label.toggle .chev.on {
+    transform: rotate(90deg);
+  }
   .chips {
     display: flex;
     flex-wrap: wrap;
@@ -142,25 +173,28 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 40px;
-    padding: 0 13px;
-    border-radius: 18px;
-    font-size: 15px;
+    min-height: 38px;
+    padding: 0 12px;
+    border-radius: var(--radius-s);
+    border: 1px solid var(--border);
+    font-size: 14px;
     font-weight: 500;
     color: var(--text);
     background: var(--surface);
     font-variant-numeric: tabular-nums;
     transition:
       background-color var(--t-fast) ease,
+      border-color var(--t-fast) ease,
       color var(--t-fast) ease;
   }
   .chip-btn b {
-    font-weight: 600;
+    font: 600 12px/1 var(--mono);
     color: var(--faint);
   }
   .chip-btn.on {
     color: var(--accent-text);
     background: var(--accent);
+    border-color: transparent;
   }
   .chip-btn.on b {
     color: inherit;

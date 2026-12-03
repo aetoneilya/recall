@@ -2,14 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { cleanFact, cleanReviewFilter, cleanTag, cleanWord, inReviewFilter, renamedTag, tagAncestors, tagLeaf, tagMatches, tagParent } from './index.ts'
 
 describe('hierarchical tags', () => {
-  it('matches a tag and everything under it, at the "/" boundary', () => {
+  it('matches a tag and everything under it, case-insensitively, at the "/" boundary', () => {
     expect(tagMatches('Grammar', 'Grammar')).toBe(true)
     expect(tagMatches('Grammar', 'Grammar/Tenses')).toBe(true)
     expect(tagMatches('Grammar', 'Grammar/Tenses/Past')).toBe(true)
     expect(tagMatches('Grammar/Tenses', 'Grammar/Tenses/Past')).toBe(true)
     expect(tagMatches('Grammar', 'Grammarly')).toBe(false)
     expect(tagMatches('Grammar/Tenses', 'Grammar')).toBe(false)
-    expect(tagMatches('grammar', 'Grammar')).toBe(false)
+    expect(tagMatches('grammar', 'Grammar')).toBe(true)
+    expect(tagMatches('The Guardian', 'the guardian')).toBe(true)
+    expect(tagMatches('the guardian', 'The Guardian/Opinion')).toBe(true)
   })
 
   it('splits a path into ancestors, leaf and parent', () => {
@@ -32,9 +34,9 @@ describe('hierarchical tags', () => {
     expect(cleanTag(' Grammar /  Articles   &  nouns/ ')).toBe('Grammar/Articles & nouns')
     expect(cleanTag('/')).toBe('')
     expect(cleanTag('abc/def', 4)).toBe('abc')
-    const w = cleanWord({ term: 'x', pos: 'noun', translations: ['y'], tags: ['a//b ', 'a/b', ' / '] })
-    expect('word' in w && w.word.tags).toEqual(['a/b'])
-    const f = cleanFact({ front: 'q', back: 'a', tags: ['Grammar/ Tenses', 'Grammar/Tenses'] })
+    const w = cleanWord({ term: 'x', pos: 'noun', translations: ['y'], tags: ['a//b ', 'a/b', 'the guardian', 'The Guardian', ' / '] })
+    expect('word' in w && w.word.tags).toEqual(['a/b', 'The Guardian'])
+    const f = cleanFact({ front: 'q', back: 'a', tags: ['grammar/ tenses', 'Grammar/Tenses'] })
     expect('fact' in f && f.fact.tags).toEqual(['Grammar/Tenses'])
   })
 

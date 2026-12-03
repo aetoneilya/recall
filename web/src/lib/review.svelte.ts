@@ -464,11 +464,15 @@ class ReviewSession {
     }
   }
 
-  // Reviews per study day this week (every deck), for the summary's dots.
-  async week(): Promise<boolean[] | null> {
+  // Reviews per study day this week (every deck), for the summary's 7-day strip.
+  async week(): Promise<{ label: string; on: boolean }[] | null> {
     try {
       const days = await api.activity(7)
-      return days.slice(-7).map((d) => d.reviews > 0)
+      const names = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+      return days.slice(-7).map((d) => ({
+        label: names[new Date(`${d.day}T12:00:00Z`).getUTCDay()] ?? '',
+        on: d.reviews > 0,
+      }))
     } catch {
       return null
     }

@@ -8,7 +8,19 @@
   import { getDecks, hasDeckLanguages } from '../lib/decks.ts'
   import { session } from '../lib/review.svelte.ts'
   import { allZones, deviceZone, patchMeOptimistic, type MeFieldPatch, relTime, searchZones, shortDate, zoneLabel, zoneOffset } from '../lib/settings.ts'
-  import { applyStyle, applyTheme, loadStyle, loadTheme, STYLES, type StyleChoice, type ThemeChoice } from '../lib/theme.ts'
+  import {
+    applyStyle,
+    applyTheme,
+    applyWordFont,
+    loadStyle,
+    loadTheme,
+    loadWordFont,
+    STYLES,
+    WORD_FONTS,
+    type StyleChoice,
+    type ThemeChoice,
+    type WordFontChoice,
+  } from '../lib/theme.ts'
   import { errorText, showToast } from '../lib/toast.svelte.ts'
   import type { ApiToken, AuthVia, DeckPatch, DeckWithCounts, Me, NewToken, PackInfo, TypeAnswer } from '../lib/types.ts'
   import { LEVEL_NAMES, type Level } from '../lib/onboarding.svelte.ts'
@@ -20,6 +32,7 @@
   )
   let theme = $state<ThemeChoice>(loadTheme())
   let style = $state<StyleChoice>(loadStyle())
+  let wordFont = $state<WordFontChoice>(loadWordFont())
   let mockOffline = $state(false)
 
   void getDecks(true)
@@ -255,6 +268,11 @@
   function setStyle(s: StyleChoice) {
     style = s
     applyStyle(s)
+  }
+
+  function setWordFont(f: WordFontChoice) {
+    wordFont = f
+    applyWordFont(f)
   }
 
   const lastSync = $derived(status.lastSync ? new Date(status.lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'not yet')
@@ -716,14 +734,14 @@
     {/if}
   </div>
 
+  <div class="section-label">Appearance</div>
   {#if !status.telegram}
-    <div class="section-label">Appearance</div>
     <div class="seg" role="radiogroup" aria-label="Theme">
       {#each ['auto', 'light', 'dark'] as const as t (t)}
         <button role="radio" aria-checked={theme === t} class:on={theme === t} onclick={() => setTheme(t)}>{t}</button>
       {/each}
     </div>
-    <div class="styles" role="radiogroup" aria-label="Style">
+    <div class="styles" role="radiogroup" aria-label="Palette">
       {#each STYLES as s (s.id)}
         <button role="radio" aria-checked={style === s.id} class="style-card" class:on={style === s.id} onclick={() => setStyle(s.id)}>
           <span class="s-head">
@@ -737,6 +755,15 @@
       {/each}
     </div>
   {/if}
+  <div class="sub-label" class:first={status.telegram}>Word font</div>
+  <div class="seg fonts" role="radiogroup" aria-label="Word font">
+    {#each WORD_FONTS as f (f.id)}
+      <button role="radio" aria-checked={wordFont === f.id} class="font-{f.id}" class:on={wordFont === f.id} onclick={() => setWordFont(f.id)}>
+        <span class="specimen" aria-hidden="true">Aa</span>
+        <span>{f.label}</span>
+      </button>
+    {/each}
+  </div>
 
   {#if me?.fsrs}
     <div class="group adv">
@@ -1229,6 +1256,50 @@
     color: var(--text);
     font-weight: 600;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 2px 8px -2px rgba(0, 0, 0, 0.1);
+  }
+  .sub-label {
+    margin: 14px 2px 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .sub-label.first {
+    margin-top: 0;
+  }
+  .seg.fonts {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .seg.fonts button {
+    height: 52px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-size: 12px;
+    text-transform: none;
+  }
+  .seg.fonts .specimen {
+    font-size: 18px;
+    line-height: 1.1;
+    color: var(--text);
+  }
+  .seg.fonts .font-sans .specimen {
+    font-family: var(--font-display);
+    font-weight: 650;
+  }
+  .seg.fonts .font-serif .specimen {
+    font-family: var(--font-serif);
+    font-weight: 500;
+  }
+  .seg.fonts .font-rounded .specimen {
+    font-family: var(--font-rounded);
+    font-weight: 650;
+  }
+  .seg.fonts .font-mono .specimen {
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 600;
   }
   .styles {
     display: grid;

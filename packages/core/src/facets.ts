@@ -4,7 +4,7 @@
 // — counted under every other facet's selection, with that one value in
 // place of the facet's own; tags AND (drill-down), so a tag's count is the
 // whole selection plus that tag.
-import { tagAncestors } from './tags.ts'
+import { canonicalTagPaths, dedupeTags, tagAncestors, tagKey } from './tags.ts'
 import { inReviewFilter, type CardFacts, type CardType, type Cefr, type Direction, type PartOfSpeech, type ReviewFilter } from './types.ts'
 
 // One word or fact. A word lists its enabled directions (one card each); a
@@ -70,7 +70,7 @@ function candidates(items: readonly FacetItem[], k: Facet): Set<string> {
 // tags (AND); any other value stands in for its facet's selection (OR).
 export function withOption(f: ReviewFilter, k: Facet, v: string): ReviewFilter {
   const selected = (f[k] ?? []) as string[]
-  return { ...f, [k]: k === 'tags' ? [...new Set([...selected, v])] : [v] }
+  return { ...f, [k]: k === 'tags' ? dedupeTags([...selected, v]) : [v] }
 }
 
 // Per facet, options with n > 0 (counted as withOption) plus every selected
@@ -80,9 +80,19 @@ export function facetOptions(items: readonly FacetItem[], filter: ReviewFilter |
   const f = filter ?? {}
   const options = <K extends Facet>(k: K): FacetOptions[K] => {
     const selected = (f[k] ?? []) as string[]
-    const values = new Set([...candidates(items, k), ...selected])
+    const rawValues = new Set([...candidates(items, k), ...selected])
+    if (k === 'tags') {
+      const canon = canonicalTagPaths(rawValues)
+      const selectedKeys = new Set(selected.map(tagKey))
+      const out: FacetOption<string>[] = []
+      for (const [key, v] of canon) {
+        const n = count(items, withOption(f, k, v), k)
+        if (n > 0 || selectedKeys.has(key)) out.push({ value: v, n })
+      }
+      return out.sort((a, b) => b.n - a.n || a.value.localeCompare(b.value)) as FacetOptions[K]
+    }
     const out: FacetOption<string>[] = []
-    for (const v of values) {
+    for (const v of rawValues) {
       const n = count(items, withOption(f, k, v), k)
       if (n > 0 || selected.includes(v)) out.push({ value: v, n })
     }

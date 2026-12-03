@@ -209,6 +209,7 @@
     }
   }
   h1 {
+    font-family: var(--font-display);
     font-size: 28px;
     line-height: 1.15;
     font-weight: 700;
@@ -275,11 +276,11 @@
     flex: none;
     width: 22px;
     height: 22px;
-    border-radius: 7px;
+    border-radius: 6px;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: inset 0 0 0 1.5px var(--hairline);
+    box-shadow: inset 0 0 0 1.5px var(--border-strong);
     transition: background-color var(--t-fast) ease;
   }
   .box.on {
@@ -298,12 +299,13 @@
     grid-template-columns: repeat(3, 1fr);
     margin-top: 20px;
     background: var(--surface-2);
-    border-radius: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-m);
     padding: 3px;
   }
   .seg button {
-    height: 44px;
-    border-radius: 9px;
+    height: 42px;
+    border-radius: calc(var(--radius-m) - 3px);
     font-size: 17px;
     font-variant-numeric: tabular-nums;
     color: var(--muted);

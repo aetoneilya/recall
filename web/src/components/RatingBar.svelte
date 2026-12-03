@@ -52,7 +52,8 @@
       aria-label="{labels[r]}, {intervals[r]}{suggested === r ? ', suggested' : ''}"
       aria-keyshortcuts={String(r)}
     >
-      <span class="name">{#if r === 3}{labels[r]}<i aria-hidden="true">{glyph[r]}</i>{:else}<i aria-hidden="true">{glyph[r]}</i>{labels[r]}{/if}</span>
+      <i class="dir" aria-hidden="true">{glyph[r]}</i>
+      <span class="name">{labels[r]}</span>
       <span class="ivl">{intervals[r]}</span>
     </button>
   {/each}
@@ -67,10 +68,11 @@
   .rate {
     --c: var(--text);
     --cb: var(--surface);
+    position: relative;
     height: 64px;
     border-radius: var(--radius-btn);
-    border: 1px solid color-mix(in srgb, var(--c) 24%, transparent);
-    box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--c) 22%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -122,16 +124,17 @@
   .good {
     --c: var(--good);
     --cb: var(--good-bg);
+    border-color: color-mix(in srgb, var(--good) 36%, transparent);
   }
   .easy {
     --c: var(--easy);
     --cb: var(--easy-bg);
   }
-  .name i {
-    font-style: normal;
-    font-size: 11px;
-    font-weight: 500;
-    opacity: 0.55;
-    margin: 0 3px;
+  .dir {
+    position: absolute;
+    top: 5px;
+    right: 7px;
+    font: 500 10px/1 var(--mono);
+    opacity: 0.45;
   }
 </style>

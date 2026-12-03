@@ -2,29 +2,30 @@
 name: Mnemosyne
 description: A calm, one-handed study tool where the card is the hero.
 colors:
-  paper: "#f4f2ed"
-  card: "#fcfbf9"
-  paper-shade: "#eae6df"
-  ink: "#1f1c19"
-  ink-muted: "#6b645c"
-  ink-faint: "#8f877e"
-  accent: "#26221e"
-  mark: "#9a4822"
-  again: "#b3332b"
-  hard: "#8c570c"
-  good: "#1c6d45"
-  easy: "#2758a6"
-  night: "#141312"
-  night-card: "#1d1c1a"
-  night-shade: "#282623"
-  night-ink: "#edeae4"
-  night-ink-muted: "#9e978e"
-  night-accent: "#ece8e1"
+  paper: "#f4f6f9"
+  card: "#ffffff"
+  paper-shade: "#ebeff6"
+  ink: "#151b26"
+  ink-muted: "#5a6476"
+  ink-faint: "#8a94a6"
+  cta: "#1c2434"
+  accent: "#3568f5"
+  again: "#c23532"
+  hard: "#965b10"
+  good: "#187449"
+  easy: "#295ec2"
+  night: "#11141c"
+  night-card: "#181d28"
+  night-shade: "#222938"
+  night-ink: "#ebeef5"
+  night-ink-muted: "#939db2"
+  night-cta: "#eaeef7"
+  night-accent: "#7aa2f7"
 typography:
-  vocab-word: { fontFamily: "SF Pro Display / New York (Lexicon)", fontSize: 35px, fontWeight: 650, lineHeight: 1.12, letterSpacing: -0.028em }
-  vocab-answer: { fontFamily: "SF Pro Display / New York (Lexicon)", fontSize: 24px, fontWeight: 500, lineHeight: 1.3, letterSpacing: -0.015em }
-  screen-title: { fontFamily: "SF Pro Display / New York (Lexicon)", fontSize: 30px, fontWeight: 700, lineHeight: 1.12, letterSpacing: -0.025em }
-  question: { fontFamily: "SF Pro Display / New York (Lexicon)", fontSize: 20px, fontWeight: 600, lineHeight: 1.36, letterSpacing: -0.016em }
+  vocab-word: { fontFamily: "var(--font-word): Sans | Serif | Rounded | Mono", fontSize: 35px, fontWeight: 650, lineHeight: 1.12, letterSpacing: -0.028em }
+  vocab-answer: { fontFamily: "var(--font-word): Sans | Serif | Rounded | Mono", fontSize: 24px, fontWeight: 500, lineHeight: 1.3, letterSpacing: -0.015em }
+  screen-title: { fontFamily: "SF Pro Display", fontSize: 30px, fontWeight: 700, lineHeight: 1.12, letterSpacing: -0.025em }
+  question: { fontFamily: "SF Pro Display", fontSize: 20px, fontWeight: 600, lineHeight: 1.36, letterSpacing: -0.016em }
   body: { fontFamily: "system-ui (SF Pro)", fontSize: 17px, fontWeight: 400, lineHeight: 1.5 }
   pos-note: { fontFamily: "ui-serif (New York / Charter)", fontSize: 15.5px, fontStyle: italic, lineHeight: 1.4 }
   label-mono: { fontFamily: "ui-monospace (SF Mono)", fontSize: 11.5px, fontWeight: 600, lineHeight: 1.25 }
@@ -50,43 +51,46 @@ spacing:
 
 **Creative North Star: "The index card on a quiet desk"**
 
-Warm limestone paper in the light theme, deep espresso-graphite at night, and one crisp alabaster (or charcoal) index card framed by a 1px hairline border that carries all the attention. Chrome recedes into warm neutrals and monospace metadata; saturated colour appears only where it means something: semantic rating hues for the decision the owner makes a few hundred times a day, and a subtle warm copper mark (`--mark`) for inline blanks and active filters.
+Soft alabaster mist in the light theme, velvet midnight slate at night, and one crisp index card framed by a 1px hairline border that carries all the attention. Chrome recedes into calm neutrals and monospace metadata; primary solid buttons use deep ink (`--cta`), while a dedicated chromatic accent (`--accent` / `--mark`) brings clarity to active tabs, switches, cloze blanks, filters, progress bars, charts and heatmaps; semantic rating hues stay reserved for rating decisions and card states.
 
-Four curated visual styles live under Settings → Appearance (`?style=atelier|lexicon|swiss|botanical`):
-- **Atelier** (default): Conductor-inspired warm stone (`#f4f2ed` / `#141312`), alabaster card (`#fcfbf9` / `#1d1c1a`), deep espresso ink (`#26221e` / `#ece8e1`), crisp 1px borders, monospace intervals/IPA/keycaps, and italic serif grammar labels.
-- **Lexicon**: Literary dictionary feel — cream vellum (`#f6f0e5` / `#161311`), plum-wine ink (`#6e2b4e` / `#dfa0c3`), and native `New York` / `Charter` serif headwords and translations.
-- **Swiss**: Cool studio paper (`#eceef2` / `#0e1014`), ultramarine (`#363ad4` / `#8c92ff`), sharper geometry, left-aligned typographic grid, and a ruled archival header band on cards.
-- **Botanical**: Celadon sage paper (`#edf1ec` / `#111614`), kakimori dusk-violet ink (`#4c458c` / `#aca5f2`), and softer stationery corners.
+Four pure colour palettes live under Settings → Appearance (`?style=nordic|indigo|berry|mono`):
+- **Nordic Slate** (default): Cool alabaster mist (`#f4f6f9` / `#11141c`), crisp white / slate card (`#ffffff` / `#181d28`), midnight primary CTAs (`#1c2434` / `#eaeef7`), and cornflower blue accent (`#3568f5` / `#7aa2f7`).
+- **Paper & Indigo**: Warm ivory book page (`#f6f5f0` / `#131317`), neutral graphite at night, and editorial iris-indigo (`#4f46e5` / `#9690fb`).
+- **Pearl & Berry**: Pearl paper (`#f7f4f5` / `#141216`) and raspberry-plum accent (`#b83560` / `#f085a8`).
+- **Monochrome**: Gallery paper and pure carbon-obsidian (`#f5f5f4` / `#101012`) with carbon ink and brushed silver (`#27272a` / `#e4e4e8`) — zero colour outside semantic ratings.
+
+Word typography is configured independently (`?font=sans|serif|rounded|mono`, stored in `localStorage.wordFont`, available in Telegram too): `--font-word` switches word cards, vocabulary test cards, word list headwords and the add-word headword input between native **Sans** (`SF Pro Display`), **Serif** (`New York` / `Charter`), **Rounded** (`SF Pro Rounded` / `ui-rounded`), and **Mono** (`SF Mono`).
 
 **Key characteristics**
 
-- The card is the only elevated surface on the review screen, framed by a crisp 1px border (`--border`); panels and grouped lists are flat bordered surfaces.
+- The card is the only elevated surface on the review screen, framed by a crisp 1px border (`--border`); panels, stat tiles, chips and grouped lists are flat 1px-bordered surfaces.
 - Three native zero-latency families (SF Pro, New York `ui-serif`, SF Mono `ui-monospace`): 100% offline with full Latin, Cyrillic and IPA coverage.
-- Rating colours are semantic and fixed across themes; inside Telegram, `themeParams` override `--bg`, `--surface`, `--text`, `--muted`, `--accent`, `--accent-text`, `--link`.
+- Rating colours are semantic and fixed across themes; inside Telegram, `themeParams` override `--bg`, `--surface`, `--text`, `--muted`, `--accent`, `--accent-text`, `--link` (and `--cta` follows `--accent`).
 - Motion is short, ease-out and interruptible; nothing plays on app load.
 
 ## Colors
 
-Restrained: warm neutrals plus one ink-blue accent; the rating hues are the only saturated colours and only appear on the rating bar, swipe feedback and stats.
+Restrained: warm (or studio-cool) neutrals, deep `--cta` ink for primary solid actions, and one chromatic `--accent` per visual style; the rating hues are reserved strictly for ratings, swipe feedback and card states.
 
-### Primary
-- **Ink blue** (`--accent`, #36559a light / #8ea8e8 dark): active tab, primary buttons, focus rings, the cloze blank and revealed answer, progress fill. In Telegram it becomes `button_color`.
-- **Accent soft** (`--accent-soft`, 13–18% accent over the card colour): fills behind cloze marks, selection. Derived with `color-mix`, so it follows any accent.
+### Primary & Editorial Accent
+- **CTA ink** (`--cta` / `--cta-text`): primary buttons (`.btn.primary`), the Cards FAB, Check / Next in typed review and VocabTest's Know button. In Telegram it follows `button_color`.
+- **Chromatic accent** (`--accent`, aliased by `--mark` and `--link`): active tab, switches, steppers, focus rings, cloze blanks, example quote rules, active filter chips, progress fills, CEFR badges, line charts and activity heatmaps.
+- **Accent soft & ring** (`--accent-soft`, 12–16% accent over the card colour; `--accent-ring`, 26–32% accent): fills and borders behind cloze marks, active chips and selection. Derived with `color-mix`, so they follow any style or Telegram theme.
 
 ### Rating semantics
-- **Again** #b3362d / #f28b82 on #f8e5e2 / #3b2523
-- **Hard** #8f5c0c / #e6b866 on #f5ecd9 / #382f1f
-- **Good** #1d7046 / #74d29d on #dff0e5 / #1f3529
-- **Easy** #2b5fae / #88b2f2 on #e1eaf7 / #1f2c3f
+- **Again** #c23532 / #f28b88 on `color-mix` 10% (light) / 14% (dark) over `--surface`
+- **Hard** #965b10 / #e7ba6c on `color-mix` 10% (light) / 14% (dark) over `--surface`
+- **Good** #187449 / #6fd49e on `color-mix` 10% (light) / 14% (dark) over `--surface`
+- **Easy** #295ec2 / #86b3f7 on `color-mix` 10% (light) / 14% (dark) over `--surface`
 
-Each text colour holds ≥4.8:1 on its own fill. New / learning / review counts reuse easy / again / good (Anki's convention).
+Each text colour holds ≥4.8:1 on its surface-blended fill across every palette. New / learning / review counts reuse easy / again / good (Anki's convention).
 
 ### Neutral
-- **Paper** (`--bg`, #f4f3ef / #131416): app background, matches `theme-color` and the manifest.
-- **Card** (`--surface`, #fff / #1e1f22): cards, grouped lists, tab bar.
-- **Paper shade** (`--surface-2`, #ebeae5 / #2b2c30): secondary buttons, chips, segmented track, skeletons.
+- **Paper** (`--bg`, #f4f6f9 / #11141c in Nordic Slate): app background, matches `theme-color` and the manifest.
+- **Card** (`--surface`, #ffffff / #181d28 in Nordic Slate): cards, bordered panels, stat tiles, grouped lists, tab bar.
+- **Paper shade** (`--surface-2`, #ebeff6 / #222938 in Nordic Slate): secondary buttons, search fields, segmented track, skeletons.
 - **Ink / muted / faint** (`--text`, `--muted`, `--faint`): body, secondary text (≥5:1), tertiary metadata only.
-- **Hairline** (`--hairline`, 12% / 10% alpha): 0.5px separators, inset 16px from the left like iOS lists.
+- **Borders** (`--border` 11% ink, `--border-strong` 18% ink): crisp 1px framing on cards, panels, tiles, filter chips and inset list separators.
 
 ### Named Rules
 **The One Elevation Rule.** Only the study card (and the Show answer button that belongs to it) casts a shadow on the review screen. Lists and panels are flat tonal surfaces.
@@ -117,42 +121,43 @@ The name is **Mnemosyne**. The icon is the app's own object: a white index card 
 
 ## Layout
 
-Phone-first single column. 16px side gutters plus safe-area insets (12px on the review screen so the card is as wide as possible). Spacing steps 4 · 8 · 12 · 16 · 24 · 32. Review screen: counts row (40px), deck switcher + filter button (30px), an optional filter summary line, 3px progress, the card fills the rest, then the action row (66px buttons) directly above the tab bar, which sits on the home-indicator inset. Editors keep their primary action in a bottom bar.
+Phone-first single column. 16px side gutters plus safe-area insets (12px on the review screen so the card is as wide as possible). Spacing steps 4 · 8 · 12 · 16 · 24 · 32. Review screen: one unified 44px top bar (deck switcher on the left; SyncPill, compact semantic counts `new · learning · due`, filter icon button and `+` on the right), an active filter-chips strip rendered only when a filter is set, 2px progress while a card is shown, the card filling the rest, then the action row (64px buttons) directly above the tab bar, which sits on the home-indicator inset. Editors keep their primary action in a 1px-bordered bottom bar.
 
 Code blocks and tables bleed 10px into the card padding and scroll sideways on their own; the card scrolls vertically.
 
 ## Elevation & Depth
 
-Flat tonal layering everywhere except the study card.
+Flat 1px-bordered tonal layering everywhere except the study card.
 
-- **Card** (`--shadow`: `0 1px 2px` + `0 8px 28px -6px`, warm-tinted in light, deeper in dark): the study card and Show answer.
-- **Lift** (`--shadow-lift`): the toast.
+- **Card** (`--shadow`: `0 1px 2px` + `0 10px 28px -8px`, warm-tinted in light, deeper with subtle top inset highlight in dark): the study card, Show answer, Handbook summary sheet and VocabTest card.
+- **Lift** (`--shadow-lift`): pressed/dragged study card, bottom sheets, FAB and toast.
 
 ## Shapes
 
-Card 20px, panels and grouped lists 14px, buttons and inputs 12px, rating buttons 18px, chips 6px, pills fully round. Separators are 0.5px hairlines.
+Default radii: card 16px (`--radius`), action and rating buttons 13px (`--radius-btn`), panels and grouped lists 12px (`--radius-m`), compact controls and filter chips 8px (`--radius-s`), metadata chips 5px, pills fully round. Separators are 1px `--border` hairlines.
 
 ## Components
 
-- **Rating bar:** four equal 64px buttons (`--radius-btn`), tinted fill + crisp 1px semantic border + same-hue label and monospace tabular interval. Press: scale 0.95 with a deeper fill. While a swipe is in progress, the button it would commit lights up (scale 1.04, deeper fill). The bar and the swipe pill share one set of interval labels (FSRS fuzz depends on the moment, so they're computed once per card).
-- **Show answer:** full-width 64px card-coloured button with a crisp `--border-strong` border, the card's shadow, and a subtle `Space` keycap badge on desktop pointer devices; a 64px undo square beside it when needed.
-- **Card corner:** once the answer shows, two faint 44px targets at the card's top-right — ⋯ (20px dots) and the 18px pencil (the context row keeps 92px clear, so nothing shifts on reveal); pressed, accent on accent-soft. The pencil opens the editor; Back returns to the same revealed card with the fix applied. ⋯ opens a small card-coloured menu under it (14px radius, soft shadow) with one row: an again-coloured × and "Drop" over "Never show this card again" in muted 12.5px. Dropping is rare, so it stays out of the way.
-- **Session summary:** the check, a crisp 4-cell bordered stat strip (reviewed · again · new · min in monospace tabular numerals with uppercase mono micro-labels), a muted 15px line when cards still wait today ("Next round: 12 cards in ~25 min", or "4 cards wait for tomorrow" when too few are left for a round; no icon, nothing to tap), the clock line ("Tomorrow: N reviews"), seven geometric week blocks (accent for days studied), "N you missed" as a short grouped list, then calm rows: Go over them once more / Practice hard cards (with "Doesn't change the schedule" in faint), +5 new cards today, the other decks with work ("Programming · 6 cards"), Add — and the Undo / Check for more buttons. It scrolls when long.
-- **Practice:** the same card and stack, an accent line "Practice — doesn't change the schedule" under the title, two big buttons (Again in the again tint, Got it in the good tint) and "N left".
+- **Rating bar:** four equal 64px buttons (`--radius-btn`), tinted fill + crisp 1px semantic border (Good slightly stronger) + centred same-hue label, monospace tabular interval underneath, and a subtle directional glyph (`↓ ← → ↑`, 10px mono) in the top-right corner. Press: scale 0.95 with a deeper fill. While a swipe is in progress, the button it would commit lights up (scale 1.04, deeper fill). The bar and the swipe pill share one set of interval labels (FSRS fuzz depends on the moment, so they're computed once per card).
+- **Show answer:** full-width 64px card-coloured button with a crisp `--border-strong` border, the card's shadow + subtle bottom lip, and a `Space` keycap badge on desktop pointer devices.
+- **Card corner:** once the answer shows, two faint 44px targets at the card's top-right — ⋯ (20px dots) and the 18px pencil (the context row keeps 92px clear, so nothing shifts on reveal); pressed, accent on accent-soft. The pencil opens the editor; Back returns to the same revealed card with the fix applied. ⋯ opens a small card-coloured menu under it (`--radius-m`, 1px border, soft shadow) with "Read the theory" (grammar cards) and an again-coloured × "Drop".
+- **Session summary:** top bar hides the zero counts and progress line; a bordered `.hero-card` groups the animated check, heading, "Next round" / "Tomorrow: N reviews" status lines, a 4-cell bordered stat strip (reviewed · again · new · min in monospace tabular numerals with uppercase mono micro-labels), and a 7-day study strip labelled with weekday initials (`S M T W T F S`, accent for days studied, today highlighted); below it, "N you missed" as a grouped list, calm action rows (Go over them once more / Practice hard cards, +5 new cards today, other decks with work, Add), and Undo / Check for more buttons.
+- **Practice:** safe-area top header + accent line "Practice — doesn't change the schedule", the same card, and 64px `--radius-btn` buttons (Again in the again tint, Got it in the good tint) matching the review bar's border and typography.
 - **No waiting screen:** when only cards that aren't showable yet are left (learning steps, the minimum gap), the session ends on the summary as above, with its "next round" line; nothing to wait in front of and no way to pull a card early (no "Show now"). Learning cards come back as a round: once 10 are showable at once. The minutes tick every 15 s, and if the app stays open the round simply opens when it's ready.
-- **Handbook:** topics as grouped rows with a level chip, section labels per group, "My rules" last; a topic page is the summary on a card-coloured panel, a primary "Practice this", then theory cards as rows that open in place.
-- **Card back (words):** the main translation, then one example on a paper-shade panel (10px radius, 15px, the word in 600), then a faint "+2 examples · note" row that opens the rest in place. A collection with no words yet gets "Add your first words" instead: an accent-soft disc with the sparkle, one primary "Add a word" button and a row for the Telegram bot.
+- **Handbook:** bordered search field, topics as grouped rows with a level chip, section labels per group, "My rules" last; a topic page is the summary on a 1px-bordered, shadowed card panel, a primary "Practice this", then theory cards as rows that open in place.
+- **Card back (words):** the main translation, then one example on a soft inset quote block with a 2.5px left accent rule (no competing outer border), then a quiet pill disclosure ("+2 examples · note ▾") that opens the rest in place. A collection with no words yet gets "Add your first words" instead: an accent-soft disc with the sparkle, one primary "Add a word" button and a bordered row for the Telegram bot.
 - **Cloze marks:** front blank is an accent-soft pill with a 1px accent ring showing the hint or "…" (inline, so punctuation stays attached; the card scrolls to it). Back answer is accent text on accent-soft.
 - **Wikilinks:** `[[x|alias]]` on a fact renders as the alias in muted italic, not as a link.
-- **Context row:** direction (word) or deck name (fact), 600 · tags · New pill, 13px muted.
-- **Fact card:** the question in the Question style, left-aligned, 12% down; the answer is body text under the divider. Code blocks: SF Mono 13px on paper shade, 10px radius, scrolling sideways; inline code 0.84em on paper shade.
-- **Cards tab:** large title "Cards" with the count, the deck switcher, the search field, then type chips (30px, All · Words · Q&A · Grammar with counts in faint 600; the selected one accent on accent-soft; only types the deck has), then the filter picks. Word rows as before; a question row: the question (600, two lines, inline Markdown), then the card state in its colour · tags, the state dot on the right; a grammar rule adds "Grammar · N exercises" in accent before the state. A dropped card has a "dropped" chip in the again colour. When searching a language deck without narrowing filters, matches from the built-in dictionary not yet in the deck appear in a "Dictionary" group below (term, /IPA/, pos, CEFR, translations, faint example, and a 34px accent-soft "Add" pill with a 44px hit area). The tab bar has four tabs: Review · Cards · Progress · Settings.
+- **Context row:** quiet mono direction (`EN → RU`) on words or `Q&A` on facts · tags · New pill, 13px muted.
+- **Fact card:** the question in the Question style, left-aligned, 10% down; the answer is body text under the divider. Code blocks: SF Mono 13px on `--code-bg` with 1px border, scrolling sideways; inline code 0.84em on `--code-bg`.
+- **Cards tab:** large `--font-display` title "Cards" with tabular mono count, the deck switcher, bordered search field, 30px bordered type pills (All · Words · Q&A · Grammar; selected one accent on accent-soft), bordered Grammar handbook banner when present, and 34px 1px-bordered filter chips. Word rows set headwords in `--font-word` with italic serif part-of-speech labels; question rows use `--font-display` two-line titles. When searching a language deck without narrowing filters, matches from the built-in dictionary not yet in the deck appear in a "Dictionary" group below (term, /IPA/, pos, CEFR, translations, faint example, and a 34px accent-soft "Add" pill with a 44px hit area). The `--cta` FAB floats above the tab bar; four tabs: Review · Cards · Progress · Settings.
+- **Progress tab:** 1px-bordered panels and 4-cell monospace stat tiles; `--font-display` vocabulary headline with a CEFR level badge and progress bar toward the next level; chromatic `--accent` growth chart and 90-day activity heatmap.
 - **Fact editor:** an Edit · Preview mini segment (28px) beside the Answer label; the preview is the card's Markdown on a card-coloured panel. A duplicate question shows as a hard-tinted strip under the field with Open.
 - **Deck switcher (Review, Cards):** a compact "English 23 ▾" (17/650, the count faint, a 14px chevron that turns), 40px tall; it opens a small popover under it (card surface, 14px radius, soft shadow, 160ms pop) with 44px rows: a check for the current deck, the name, new · learning · due in their colours. A single deck shows just its name.
 - **Filter chips (Review):** after the switcher, one line that scrolls sideways: accent-soft 32px chips with the value and a ✕ (44px hit areas), a Clear chip on the surface when more than one, and a small Filter button (icon + "Filter" when nothing is set).
 - **Card undo:** ↶ at the card's top-left, 17px in a 44px target, faint, only while there is something to undo; the context row moves over for it.
-- **What to review (sheet):** the deck and today's count for the draft, then labelled rows of 36px chips (Cards, Tags, and for words Part of speech, Level, Direction) with counts; selected chips accent-filled. Nothing selected in a row means all of it; picks in a row add up (any of them), the row's other chips stay; tags narrow. Clear · Cancel · Done.
-- **Tag tree:** rows of 44px on the surface panel, indented 22px per level; a chevron (rotates 90° open) before a tag with children; a 22px rounded box — accent with a white check when on, accent-soft with a dash when mixed, a hairline ring when off; the count in faint 600 at the right. A "Find a tag" field above it once there are more than eight tags. On cards a nested tag reads "Grammar › Articles & nouns" with the parent quieter.
+- **What to review (sheet):** the deck and today's count for the draft, then labelled rows of 38px bordered chips (Cards, collapsible Tags section, and for words Part of speech, Level, Direction) with counts; selected chips accent-filled. Nothing selected in a row means all of it; picks in a row add up (any of them), the row's other chips stay; tags narrow. Clear · Cancel · Done.
+- **Tag tree:** rows of 44px on a 1px-bordered surface panel (`--radius-m`), indented 22px per level; a chevron (rotates 90° open) before a tag with children; a 22px rounded box — accent with a white check when on, accent-soft with a dash when mixed, a `--border-strong` ring when off; the count in tabular mono at the right. Case variants (`"the guardian"` and `"The Guardian"`) fold into one canonical row; lists with more than six root tags collapse behind "Show N more" (keeping picked tags visible), and a "Find a tag" field sits above the tree when there are many tags. On cards a nested tag reads "Grammar › Articles & nouns" with the parent quieter.
 - **Sheets:** the handle and title drag the sheet down (the content too when it is at its top); it resists upward pulls; let go past 30% or with a downward flick it leaves on the throw curve (flicked back up, it stays; held still before letting go, no flick), otherwise it springs back on the drawer curve; the scrim fades with the distance.
 - **Add type switch:** a segmented control at the top of the add screens, Word · Question · Grammar rule (Word only in a deck with languages), 40px segments; it replaces the screen in place and is remembered.
 - **Editors' foot:** Drop (or Restore) and Delete side by side, then one faint line saying what each does.

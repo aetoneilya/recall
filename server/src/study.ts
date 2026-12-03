@@ -5,7 +5,7 @@
 // Words' and facts' cards are read alike through the study_cards view
 // (db.ts v6): `c.item_id` is the word or fact, `c.deck_id`/`c.user_id` its own.
 import {
-  cleanReviewFilter, dayKey, dayStart, DIRECTIONS, facetOptions, inReviewFilter, nextDayStart, planToday, retrievability, review,
+  cleanReviewFilter, dayKey, dayStart, DIRECTIONS, facetOptions, foldTagCounts, inReviewFilter, nextDayStart, planToday, retrievability, review,
   type Card, type CardFacts, type CardState, type CardType, type Cefr, type DayOptions, type Direction, type FsrsState, type PartOfSpeech, type QueueItem, type Rating,
   type FacetItem, type ReviewFilter, type ReviewInput, type ReviewLog,
 } from '@recall/core'
@@ -497,7 +497,7 @@ export interface DeckCounts {
   newTotal: number
 }
 
-// Tags in use per deck (on active words and facts), most used first.
+// Tags in use per deck (on active words and facts), case-folded, most used first.
 function deckTags(db: Db, userId: string): Map<string, { tag: string; n: number }[]> {
   const rows = db.prepare(`
     SELECT deck_id, j.value AS tag, count(*) AS n FROM (
@@ -506,6 +506,7 @@ function deckTags(db: Db, userId: string): Map<string, { tag: string; n: number 
     ) x, json_each(x.tags) j GROUP BY deck_id, j.value ORDER BY n DESC, j.value`).all(userId, userId) as { deck_id: string; tag: string; n: number }[]
   const out = new Map<string, { tag: string; n: number }[]>()
   for (const r of rows) out.set(r.deck_id, [...(out.get(r.deck_id) ?? []), { tag: r.tag, n: r.n }])
+  for (const [id, list] of out) out.set(id, foldTagCounts(list))
   return out
 }
 

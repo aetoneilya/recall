@@ -95,4 +95,16 @@ describe('facet options', () => {
     expect(facetOptions(items, {})).toEqual(facetOptions(items, null))
     expect(facetOptions(items, { tags: ['Grammar/Tenses'] }).tags.length).toBeLessThan(facetOptions(items, null).tags.length)
   })
+
+  it('folds case variants ("the guardian" and "The Guardian") into one canonical tag', () => {
+    const mixed: FacetItem[] = [
+      { type: 'word', tags: ['the guardian'], pos: 'noun', cefr: 'B2', directions: ['forward'] },
+      { type: 'word', tags: ['The Guardian'], pos: 'verb', cefr: 'C1', directions: ['forward'] },
+      { type: 'word', tags: ['the guardian/opinion'], pos: 'noun', cefr: 'C1', directions: ['forward'] },
+    ]
+    expect(facetOptions(mixed, null).tags).toEqual([
+      { value: 'The Guardian', n: 3 },
+      { value: 'The Guardian/opinion', n: 1 },
+    ])
+  })
 })

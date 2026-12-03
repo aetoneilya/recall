@@ -149,11 +149,13 @@
   }
   img {
     border-radius: 18px;
+    box-shadow: var(--shadow);
   }
   h1 {
     margin: 0 0 12px;
+    font-family: var(--font-display);
     font-size: 28px;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.024em;
   }
   a.btn {
     text-decoration: none;

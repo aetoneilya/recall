@@ -6,11 +6,11 @@
 
   const parts = $derived(value.split(','))
   const typing = $derived((parts.at(-1) ?? '').trim().toLowerCase())
-  const have = $derived(new Set(parts.slice(0, -1).map((p) => p.trim())))
+  const have = $derived(new Set(parts.slice(0, -1).map((p) => p.trim().toLowerCase())))
   const shown = $derived.by(() => {
     if (!typing) return []
-    const starts = tags.filter((t) => !have.has(t) && t.toLowerCase().startsWith(typing))
-    const inside = tags.filter((t) => !have.has(t) && !t.toLowerCase().startsWith(typing) && t.toLowerCase().includes(typing))
+    const starts = tags.filter((t) => !have.has(t.toLowerCase()) && t.toLowerCase().startsWith(typing))
+    const inside = tags.filter((t) => !have.has(t.toLowerCase()) && !t.toLowerCase().startsWith(typing) && t.toLowerCase().includes(typing))
     return [...starts, ...inside].filter((t) => t.toLowerCase() !== typing).slice(0, 6)
   })
 
@@ -35,10 +35,12 @@
     margin-top: 2px;
   }
   .suggest button {
-    min-height: 36px;
-    padding: 0 12px;
-    border-radius: 18px;
-    font-size: 14px;
+    min-height: 34px;
+    padding: 0 11px;
+    border-radius: var(--radius-s);
+    border: 1px solid var(--accent-ring);
+    font-size: 13.5px;
+    font-weight: 500;
     color: var(--accent);
     background: var(--accent-soft);
     max-width: 100%;

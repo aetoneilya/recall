@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tagMatches } from '@recall/core'
+  import { isTagDescendant, tagKey, tagMatches } from '@recall/core'
   import { api, status } from '../lib/app.svelte.ts'
   import { getDecks } from '../lib/decks.ts'
   import { session } from '../lib/review.svelte.ts'
@@ -30,8 +30,8 @@
 
   // As the server cleans a new tag: segments trimmed, empty ones dropped.
   const target = $derived(to.split('/').map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean).join('/'))
-  const intoItself = (from: string) => target !== from && tagMatches(from, target)
-  const merges = (from: string) => target !== from && list.some((t) => tagMatches(target, t.value))
+  const intoItself = (from: string) => target !== from && isTagDescendant(from, target)
+  const merges = (from: string) => tagKey(target) !== tagKey(from) && list.some((t) => tagMatches(target, t.value))
 
   async function load() {
     const o = await api.reviewOptions(deckId, null).catch(() => null)
@@ -153,10 +153,20 @@
     gap: 8px;
     height: 40px;
     padding: 0 12px;
-    margin-bottom: 6px;
-    border-radius: 12px;
-    background: var(--surface);
+    margin-bottom: 8px;
+    border-radius: var(--radius-m);
+    border: 1px solid var(--border);
+    background: var(--surface-2);
     color: var(--faint);
+    transition:
+      background-color var(--t-fast) ease,
+      border-color var(--t-fast) ease,
+      box-shadow var(--t-fast) ease;
+  }
+  .search:focus-within {
+    background: var(--surface);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-ring);
   }
   .search input {
     flex: 1;
@@ -172,9 +182,11 @@
     padding: 12px 14px;
   }
   .tree {
-    border-radius: 14px;
+    border-radius: var(--radius-m);
+    border: 1px solid var(--border);
     background: var(--surface);
-    padding: 4px 0;
+    padding: 2px 0;
+    overflow: hidden;
   }
   .node {
     display: flex;
@@ -223,9 +235,9 @@
     white-space: nowrap;
   }
   .tag b {
-    font-weight: 600;
-    font-size: 13px;
+    font: 600 12px/1 var(--mono);
     color: var(--faint);
+    font-variant-numeric: tabular-nums;
   }
   .edit {
     display: flex;

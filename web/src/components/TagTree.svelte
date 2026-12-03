@@ -15,12 +15,19 @@
     count,
   }: { tags: { value: string; n: number }[]; selected: string[]; onchange: (next: string[]) => void; count?: (path: string) => number } = $props()
 
+  const CAP = 5
   const tree = $derived(tagTree(tags, count))
   let q = $state('')
   let open = $state<Record<string, boolean>>({})
+  let allRoots = $state(false)
   const shown = $derived(filterTree(tree, q))
   const searching = $derived(!!q.trim())
-  const many = $derived(tags.length > 8)
+  const many = $derived(tree.length > 6 || tags.length > 8)
+  const collapsible = $derived(!searching && shown.length > CAP + 1)
+  const visibleRoots = $derived(
+    !collapsible || allRoots ? shown : shown.filter((t, i) => i < CAP || tagState(selected, t.path) !== 'off'),
+  )
+  const hiddenCount = $derived(shown.length - visibleRoots.length)
 
   function toggle(path: string) {
     haptic.select()
@@ -57,7 +64,13 @@
   </div>
 {/if}
 <div class="tree" role="group" aria-label="Tags">
-  {@render rows(shown, 0)}
+  {@render rows(visibleRoots, 0)}
+  {#if collapsible && (hiddenCount > 0 || allRoots)}
+    <button type="button" class="more" onclick={() => (allRoots = !allRoots)}>
+      <span>{allRoots ? 'Show fewer' : `Show ${hiddenCount} more`}</span>
+      <span class="more-chev" class:up={allRoots}><Icon name="chevron" size={13} stroke={2.2} /></span>
+    </button>
+  {/if}
   {#if searching && !shown.length}<p class="none">No tag has “{q.trim()}”.</p>{/if}
 </div>
 
@@ -68,10 +81,20 @@
     gap: 8px;
     height: 40px;
     padding: 0 12px;
-    margin-bottom: 6px;
-    border-radius: 12px;
-    background: var(--surface);
+    margin-bottom: 8px;
+    border-radius: var(--radius-m);
+    border: 1px solid var(--border);
+    background: var(--surface-2);
     color: var(--faint);
+    transition:
+      background-color var(--t-fast) ease,
+      border-color var(--t-fast) ease,
+      box-shadow var(--t-fast) ease;
+  }
+  .search:focus-within {
+    background: var(--surface);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-ring);
   }
   .search input {
     flex: 1;
@@ -86,9 +109,11 @@
   .tree {
     display: flex;
     flex-direction: column;
-    border-radius: 14px;
+    border-radius: var(--radius-m);
+    border: 1px solid var(--border);
     background: var(--surface);
-    padding: 4px 0;
+    padding: 2px 0;
+    overflow: hidden;
   }
   .node {
     display: flex;
@@ -134,8 +159,7 @@
   }
   .tag b {
     flex: none;
-    font-weight: 600;
-    font-size: 13px;
+    font: 600 12px/1 var(--mono);
     color: var(--faint);
     font-variant-numeric: tabular-nums;
   }
@@ -143,11 +167,11 @@
     flex: none;
     width: 22px;
     height: 22px;
-    border-radius: 7px;
+    border-radius: 6px;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: inset 0 0 0 1.5px var(--hairline);
+    box-shadow: inset 0 0 0 1.5px var(--border-strong);
     transition: background-color var(--t-fast) ease;
   }
   .box.on {
@@ -170,6 +194,26 @@
     height: 2.5px;
     border-radius: 2px;
     background: var(--accent);
+  }
+  .more {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 40px;
+    padding: 0 14px 0 40px;
+    border-top: 1px solid var(--border);
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--accent);
+    text-align: left;
+  }
+  .more-chev {
+    display: inline-flex;
+    transform: rotate(90deg);
+    transition: transform var(--t-fast) var(--ease-out);
+  }
+  .more-chev.up {
+    transform: rotate(-90deg);
   }
   .none {
     margin: 8px 16px;

@@ -1,5 +1,5 @@
 import type { ExerciseAttempt, ExerciseItem } from './exercises.ts'
-import { cleanTag, tagMatches } from './tags.ts'
+import { dedupeTags, tagMatches } from './tags.ts'
 
 // Shared shapes for the server, the web app and the MCP tools. Dates travel
 // as ISO strings; the server stores them the same way.
@@ -148,7 +148,7 @@ export function cleanReviewFilter(f: ReviewFilter | null | undefined): ReviewFil
   const out: ReviewFilter = {}
   for (const k of ['types', 'tags', 'pos', 'cefr', 'directions'] as const) {
     const raw = (f[k] ?? []) as string[]
-    const v = [...new Set(k === 'tags' ? raw.map((t) => cleanTag(t)) : raw)].filter(Boolean)
+    const v = k === 'tags' ? dedupeTags(raw) : [...new Set(raw)].filter(Boolean)
     if (v.length) (out as Record<string, string[]>)[k] = v
   }
   return Object.keys(out).length ? out : null

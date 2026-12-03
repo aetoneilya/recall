@@ -175,7 +175,7 @@
 <svelte:window onkeydown={onKey} />
 
 {#if phase === 'run' || phase === 'failed'}
-  <div class="run">
+  <div class="run" class:standalone={!!onfinish}>
     <div class="top">
       {#if !status.telegram}
         <button class="icon-btn back" onclick={onBack} aria-label={answers.length ? 'Undo last answer' : 'Leave the test'}><Icon name={answers.length ? 'undo' : 'back'} /></button>
@@ -356,6 +356,7 @@
     flex-direction: column;
     align-items: center;
     background: var(--surface);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     box-shadow: var(--shadow);
     padding: 18px 20px;
@@ -371,15 +372,18 @@
     transition: transform var(--t-fast) var(--ease-out);
   }
   .ask {
-    font-size: 13px;
+    font: 600 11.5px/1.2 var(--mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
     color: var(--faint);
   }
   .word {
     margin-top: 30%;
-    font-size: 34px;
-    line-height: 1.15;
-    font-weight: 600;
-    letter-spacing: -0.022em;
+    font-family: var(--font-word);
+    font-size: var(--word-size, 35px);
+    line-height: 1.12;
+    font-weight: var(--word-weight, 650);
+    letter-spacing: var(--word-track, -0.028em);
     text-align: center;
     text-wrap: balance;
     overflow-wrap: anywhere;
@@ -390,33 +394,38 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    height: 40px;
-    padding: 0 14px 0 11px;
-    border-radius: 17px;
+    height: 38px;
+    padding: 0 13px 0 10px;
+    border-radius: var(--radius-btn);
     font-weight: 650;
     pointer-events: none;
   }
   .stamp.yes {
     left: 16px;
     background: var(--accent-soft);
+    border: 1px solid var(--accent-ring);
     color: var(--accent);
   }
   .stamp.no {
     right: 16px;
     background: var(--surface-2);
+    border: 1px solid var(--border);
     color: var(--muted);
   }
   .answers {
     flex: none;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    padding: 12px 0 calc(14px + var(--sab));
+    gap: 8px;
+    padding: 12px 0 14px;
+  }
+  .standalone .answers {
+    padding-bottom: calc(14px + var(--sab));
   }
   .ans {
-    height: 76px;
-    border-radius: 18px;
-    font-size: 18px;
+    height: 64px;
+    border-radius: var(--radius-btn);
+    font-size: 16.5px;
     font-weight: 650;
     letter-spacing: -0.01em;
     transition:
@@ -425,11 +434,13 @@
   }
   .ans.no {
     background: var(--surface);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow), inset 0 -2px 0 color-mix(in srgb, var(--text) 4%, transparent);
     color: var(--text);
   }
   .ans.yes {
-    background: var(--accent);
-    color: var(--accent-text);
+    background: var(--cta);
+    color: var(--cta-text);
   }
   .ans:active:not(:disabled) {
     transform: scale(0.96);
@@ -473,6 +484,7 @@
   }
   .panel {
     background: var(--surface);
+    border: 1px solid var(--border);
     border-radius: var(--radius-m);
     padding: 14px;
     display: flex;
@@ -482,7 +494,8 @@
     padding: 18px 16px 16px;
   }
   .big {
-    font-size: 48px;
+    font-family: var(--font-display);
+    font-size: 46px;
     line-height: 1.05;
     font-weight: 700;
     letter-spacing: -0.03em;
@@ -507,16 +520,17 @@
     margin-top: 14px;
   }
   .cefr {
-    padding: 3px 10px;
-    border-radius: 8px;
+    padding: 3px 9px;
+    border-radius: 6px;
     background: var(--accent-soft);
+    border: 1px solid var(--accent-ring);
     color: var(--accent);
-    font-weight: 700;
-    font-size: 15px;
+    font: 700 13.5px/1.15 var(--mono);
   }
   .cefr.dim {
     color: var(--muted);
     background: var(--surface-2);
+    border-color: var(--border);
   }
   .next {
     font-size: 14px;
@@ -537,6 +551,7 @@
     margin-top: 12px;
     padding: 14px;
     border-radius: var(--radius-m);
+    border: 1px solid var(--border);
     background: var(--surface-2);
     color: var(--text);
   }

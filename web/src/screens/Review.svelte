@@ -565,36 +565,39 @@
 <svelte:window onkeydown={onKey} />
 
 <div class="review">
-  <header>
-    <div class="counts" aria-label="{c.new} new, {c.learning} learning, {c.review} to review">
-      <span class:zero={!c.new}><i class="dot n" aria-hidden="true"></i><b class="n">{c.new}</b> new</span>
-      <span class:zero={!c.learning}><i class="dot l" aria-hidden="true"></i><b class="l">{c.learning}</b> learning</span>
-      <span class:zero={!c.review}><i class="dot r" aria-hidden="true"></i><b class="r">{c.review}</b> due</span>
+  <header class="topbar">
+    <div class="switch-wrap">
+      {#if session.queueDecks.length}
+        <DeckSwitcher options={session.choices.map((d) => ({ id: d.id, name: d.name, counts: d.counts }))} selected={session.deckId} onselect={(id) => session.selectDeck(id)} />
+      {/if}
     </div>
     <div class="right">
       <SyncPill />
-      <button class="add" onclick={() => openAdd(currentDeck, '/')} aria-label="Add a card"><Icon name="plus" size={20} stroke={2.2} /></button>
+      {#if item}
+        <div class="counts" aria-label="{c.new} new, {c.learning} learning, {c.review} to review">
+          <span class:zero={!c.new} title="{c.new} new"><i class="dot n" aria-hidden="true"></i><b class="n">{c.new}</b></span>
+          <span class:zero={!c.learning} title="{c.learning} learning"><i class="dot l" aria-hidden="true"></i><b class="l">{c.learning}</b></span>
+          <span class:zero={!c.review} title="{c.review} to review"><i class="dot r" aria-hidden="true"></i><b class="r">{c.review}</b></span>
+        </div>
+      {/if}
+      {#if session.queueDecks.length}
+        <button class="icon-ctrl" class:on={chips.length > 0} onclick={() => (filterOpen = true)} aria-label="Filter what to review">
+          <Icon name="filter" size={16} stroke={2} />
+        </button>
+      {/if}
+      <button class="icon-ctrl" onclick={() => openAdd(currentDeck, '/')} aria-label="Add a card"><Icon name="plus" size={18} stroke={2.2} /></button>
     </div>
   </header>
-  {#if session.queueDecks.length}
-    <!-- The deck, then what its review is narrowed to: chips to drop one by
-         one (a tap on a chip opens the filter), Clear, and Filter. -->
-    <div class="deckbar">
-      <div class="switch-wrap">
-        <DeckSwitcher options={session.choices.map((d) => ({ id: d.id, name: d.name, n: d.left, counts: d.counts }))} selected={session.deckId} onselect={(id) => session.selectDeck(id)} />
-      </div>
-      <div class="fchips" role="group" aria-label="What is reviewed">
-        {#each chips as c (c.key)}
-          <span class="fchip">
-            <button class="body" onclick={() => (filterOpen = true)}>{c.label}</button>
-            <button class="x" onclick={() => session.setFilter(c.without)} aria-label="Remove {c.label}"><Icon name="x" size={13} stroke={2.4} /></button>
-          </span>
-        {/each}
-        {#if chips.length > 1}<button class="fchip clear" onclick={() => session.setFilter(null)}>Clear</button>{/if}
-        <button class="filter-btn" class:on={chips.length > 0} onclick={() => (filterOpen = true)} aria-label="Filter what to review">
-          <Icon name="filter" size={16} stroke={2} />{#if !chips.length}<span>Filter</span>{/if}
-        </button>
-      </div>
+  {#if chips.length}
+    <!-- Active review filter chips: shown only when the deck is narrowed. -->
+    <div class="fchips" role="group" aria-label="What is reviewed">
+      {#each chips as c (c.key)}
+        <span class="fchip">
+          <button class="body" onclick={() => (filterOpen = true)}>{c.label}</button>
+          <button class="x" onclick={() => session.setFilter(c.without)} aria-label="Remove {c.label}"><Icon name="x" size={13} stroke={2.4} /></button>
+        </span>
+      {/each}
+      {#if chips.length > 1}<button class="fchip clear" onclick={() => session.setFilter(null)}>Clear</button>{/if}
     </div>
   {/if}
   {#if filterOpen && session.deckId}
@@ -607,7 +610,9 @@
       onclose={() => (filterOpen = false)}
     />
   {/if}
-  <div class="progress" aria-hidden="true"><div style="transform: scaleX({progress})"></div></div>
+  {#if item}
+    <div class="progress" aria-hidden="true"><div style="transform: scaleX({progress})"></div></div>
+  {/if}
 
   <div class="stage" bind:this={stageEl} bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
     {#if item}
@@ -637,7 +642,7 @@
           class:peeked
           class:legend-on={session.revealed && hintsLeft > 0}
           bind:this={wrap}
-          style="transform: {transform}; transform-origin: {origin}; --ctx-left: {session.canUndo ? '52px' : '20px'}; --snap: {snapping || 320}ms; --from-y: {stepFrom.y}px; --from-scale: {stepFrom.scale}"
+          style="transform: {transform}; transform-origin: {origin}; --ctx-left: {session.canUndo ? '46px' : '18px'}; --snap: {snapping || 320}ms; --from-y: {stepFrom.y}px; --from-scale: {stepFrom.scale}"
           role="button"
           tabindex="-1"
           aria-label={session.revealed ? 'Card' : typed || exTyping ? 'Card, type the answer below' : 'Show answer'}
@@ -807,44 +812,62 @@
     -webkit-user-select: none;
     user-select: none;
   }
-  header {
+  .topbar {
     flex: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    height: 44px;
-    padding: 0 8px;
+    min-height: 44px;
+    margin: 2px 0 4px;
+  }
+  .switch-wrap {
+    flex: 0 1 auto;
+    min-width: 0;
   }
   .right {
+    flex: none;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
   }
-  /* A 34px button in a 44px target. */
-  .add {
-    width: 44px;
-    height: 44px;
-    padding: 5px;
-    border-radius: 14px;
-    background-clip: content-box;
+  /* A 34px control inside a 44px touch target. */
+  .icon-ctrl {
+    position: relative;
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-s);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--text);
-    background-color: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--border);
-    margin: 0 -9px 0 0;
-    transition: transform var(--t-press) var(--ease-out);
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    transition:
+      transform var(--t-press) var(--ease-out),
+      color var(--t-fast) ease,
+      border-color var(--t-fast) ease,
+      background-color var(--t-fast) ease;
   }
-  .add:active {
+  .icon-ctrl::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+  }
+  .icon-ctrl:active {
     transform: scale(0.92);
   }
+  .icon-ctrl.on {
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-color: var(--accent-ring);
+  }
   .counts {
-    display: flex;
-    gap: 12px;
-    font-size: 12.5px;
-    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    height: 34px;
+    padding: 0 9px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -854,8 +877,8 @@
     gap: 4px;
   }
   .counts .dot {
-    width: 6px;
-    height: 6px;
+    width: 5.5px;
+    height: 5.5px;
     border-radius: 50%;
     background: currentColor;
   }
@@ -872,7 +895,7 @@
     color: var(--border-strong);
   }
   .counts b {
-    font: 600 13.5px/1 var(--mono);
+    font: 600 13px/1 var(--mono);
   }
   .zero,
   .zero b {
@@ -887,22 +910,8 @@
   .r {
     color: var(--c-review);
   }
-  /* The deck and its filter chips: one line; the chips scroll sideways. */
-  .deckbar {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 6px 0 8px;
-    min-height: 38px;
-  }
-  .switch-wrap {
-    flex: none;
-    max-width: 55%;
-  }
   .fchips {
-    flex: 1;
-    min-width: 0;
+    flex: none;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -911,10 +920,8 @@
     overscroll-behavior: contain;
     touch-action: pan-x;
     scrollbar-width: none;
-    /* Room for the 44px hit areas below (the scroller clips them), taken
-       back by the margin so the row keeps its height. */
-    padding: 6px 8px 6px 2px;
-    margin: -4px 0;
+    padding: 6px 2px;
+    margin: -4px 0 4px;
   }
   .fchips::-webkit-scrollbar {
     display: none;
@@ -923,79 +930,51 @@
     flex: none;
     display: inline-flex;
     align-items: center;
-    height: 32px;
+    height: 30px;
     border-radius: var(--radius-s);
-    color: var(--mark);
-    background: var(--mark-soft);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mark) 24%, transparent);
-    font-size: 13.5px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent-ring);
+    font-size: 13px;
     font-weight: 500;
     white-space: nowrap;
   }
   .fchip .body {
+    position: relative;
     height: 100%;
-    padding: 0 4px 0 12px;
+    padding: 0 4px 0 11px;
     color: inherit;
     font: inherit;
   }
   .fchip .x {
     position: relative;
     height: 100%;
-    padding: 0 11px 0 5px;
+    padding: 0 10px 0 5px;
     display: flex;
     align-items: center;
     color: inherit;
     opacity: 0.75;
   }
-  /* 40px tall to the thumb, 32px to the eye. */
   .fchip .x::after,
   .fchip .body::after {
     content: '';
     position: absolute;
-    inset: -6px 0;
+    inset: -7px 0;
   }
-  /* ✕ reaches into the gap and over the label's edge: about 41px wide. */
   .fchip .x::after {
-    inset: -6px -6px -6px -6px;
-  }
-  .fchip .body {
-    position: relative;
+    inset: -7px -6px;
   }
   .fchip.clear {
-    padding: 0 11px;
+    padding: 0 10px;
     color: var(--muted);
     background: var(--surface);
     box-shadow: inset 0 0 0 1px var(--border);
   }
-  .filter-btn {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 32px;
-    padding: 0 10px;
-    border-radius: var(--radius-s);
-    border: 1px solid var(--border);
-    font-size: 13.5px;
-    font-weight: 500;
-    color: var(--muted);
-    background: var(--surface);
-    position: relative;
-  }
-  .filter-btn::after {
-    content: '';
-    position: absolute;
-    inset: -6px -4px;
-  }
-  .filter-btn.on {
-    color: var(--mark);
-    border-color: color-mix(in srgb, var(--mark) 30%, transparent);
-  }
   .progress {
     flex: none;
     height: 2px;
-    margin: 0 4px 10px;
-    border-radius: 1px;
+    margin: 2px 2px 10px;
+    border-radius: 2px;
     background: var(--surface-2);
     overflow: hidden;
   }
@@ -1365,8 +1344,8 @@
     border-radius: var(--radius-btn);
     font-weight: 600;
     font-size: 16px;
-    color: var(--accent-text);
-    background: var(--accent);
+    color: var(--cta-text);
+    background: var(--cta);
     transition: transform var(--t-press) var(--ease-out);
   }
   .check:active {
@@ -1384,8 +1363,9 @@
     color: var(--faint);
   }
   .show.next {
-    color: var(--accent-text);
-    background: var(--accent);
+    color: var(--cta-text);
+    background: var(--cta);
+    border-color: transparent;
   }
   /* Checked: the field steps out of view but keeps the focus (and the keyboard). */
   .type-row input.gone {
@@ -1448,7 +1428,7 @@
     font-weight: 600;
     font-size: 16.5px;
     letter-spacing: -0.01em;
-    box-shadow: var(--shadow);
+    box-shadow: var(--shadow), inset 0 -2px 0 color-mix(in srgb, var(--text) 4%, transparent);
     transition: transform var(--t-press) var(--ease-out);
   }
   .kbd-hint {

@@ -596,11 +596,14 @@
     align-items: center;
   }
   .term {
+    font-family: var(--font-word);
     font-size: 24px;
     font-weight: 600;
-    letter-spacing: -0.015em;
-    padding: 14px 48px 14px 16px;
-    border-radius: 14px;
+    letter-spacing: -0.018em;
+    padding: 13px 48px 13px 16px;
+    border-radius: var(--radius-m);
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow);
   }
   .spark,
   .clear {
@@ -663,16 +666,16 @@
     flex: none;
   }
   .draft {
-    margin-top: 12px;
-    padding: 14px;
-    border-radius: var(--radius-m);
-    background: var(--surface-2);
+    margin-top: 14px;
     animation: rise-sm var(--t-fast) var(--ease-out);
   }
   .draft.skeleton {
     display: flex;
     flex-direction: column;
     gap: 12px;
+    padding: 14px;
+    border-radius: var(--radius-m);
+    border: 1px solid var(--border);
     background: var(--surface);
   }
   .skel-chips {
@@ -698,12 +701,12 @@
     margin: 0 4px 0 4px;
   }
   .alt {
-    min-height: 40px;
+    min-height: 38px;
     padding: 0 12px;
-    border-radius: 17px;
-    font-size: 15px;
+    border-radius: var(--radius-s);
+    font-size: 14.5px;
     background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--border);
+    border: 1px solid var(--border);
     transition: transform var(--t-press) var(--ease-out);
   }
   .alt:active {
@@ -727,6 +730,7 @@
     margin-top: 12px;
     padding: 12px 14px;
     border-radius: var(--radius-m);
+    border: 1px solid var(--accent-ring);
     background: var(--accent-soft);
   }
   .dup p {
@@ -774,7 +778,7 @@
     flex: none;
     padding: 10px calc(16px + var(--sar)) 10px calc(16px + var(--sal));
     background: var(--bg);
-    box-shadow: inset 0 0.5px 0 var(--hairline);
+    border-top: 1px solid var(--border);
   }
   .bar .btn {
     min-height: 52px;

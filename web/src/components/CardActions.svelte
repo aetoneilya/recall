@@ -72,11 +72,10 @@
     right: 0;
     min-width: 200px;
     padding: 4px;
-    border-radius: 14px;
+    border-radius: var(--radius-m);
     background: var(--surface);
-    box-shadow:
-      0 0 0 0.5px var(--hairline),
-      0 8px 24px rgba(0, 0, 0, 0.16);
+    border: 1px solid var(--border);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
     animation: fade-in var(--t-fast) ease;
   }
   .menu button {

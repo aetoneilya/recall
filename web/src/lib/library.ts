@@ -1,6 +1,6 @@
 // The Cards tab's list: one deck's words, questions and grammar rules,
 // searched, filtered and sorted together on the device.
-import { facetOptions, inReviewFilter, type CardFacts, type CardType, type Cefr, type Direction, type FacetItem, type PartOfSpeech, type ReviewFilter, type WordStatus } from '@recall/core'
+import { facetOptions, foldTagCounts, inReviewFilter, type CardFacts, type CardType, type Cefr, type Direction, type FacetItem, type PartOfSpeech, type ReviewFilter, type WordStatus } from '@recall/core'
 import { factMatches } from './factFilter.ts'
 import type { FactItem, WordItem } from './types.ts'
 import { dirState, matches, type DirState } from './wordFilter.ts'
@@ -93,7 +93,7 @@ export function deckContents(words: WordItem[], facts: FactItem[], deckId: strin
   }
   for (const w of words) if (w.deckId === deckId && w.status !== 'rejected') (types.word++, add(w.tags))
   for (const x of facts) if (x.deckId === deckId && x.status !== 'rejected') (types[factType(x)]++, add(x.tags))
-  return { types, tags: [...tags].map(([tag, n]) => ({ tag, n })).sort((a, b) => b.n - a.n || a.tag.localeCompare(b.tag)) }
+  return { types, tags: foldTagCounts([...tags].map(([tag, n]) => ({ tag, n }))) }
 }
 
 export interface Facets {

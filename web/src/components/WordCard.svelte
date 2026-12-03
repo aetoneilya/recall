@@ -130,7 +130,7 @@
           {#each extra as ex, i (i)}{@render example(ex.text, ex.translation)}{/each}
           {#if f.back.note}<p class="note reveal-in" lang={native}>{f.back.note}</p>{/if}
         {:else if moreText}
-          <button class="more reveal-in" onclick={(e) => (e.stopPropagation(), (more = true))}>{moreText}</button>
+          <button class="more reveal-in" onclick={(e) => (e.stopPropagation(), (more = true))}>{moreText} <span aria-hidden="true">▾</span></button>
         {/if}
       </div>
     {/if}
@@ -162,27 +162,23 @@
     font-size: 13px;
     line-height: 18px;
     color: var(--muted);
+    transition: padding-left var(--t-fast) var(--ease-out);
   }
   .dir {
-    font: 600 11px/1.25 var(--mono);
-    letter-spacing: 0.03em;
-    padding: 2px 6px;
-    border-radius: 4px;
-    color: var(--text);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
+    font: 600 11px/1.2 var(--mono);
+    letter-spacing: 0.04em;
+    color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
   .new {
     margin-left: 2px;
     padding: 2px 6px;
     border-radius: 4px;
-    font: 600 10.5px/1.2 var(--mono);
+    font: 600 10px/1.15 var(--mono);
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--c-new);
     background: color-mix(in srgb, var(--c-new) 12%, var(--surface));
-    border: 1px solid color-mix(in srgb, var(--c-new) 24%, transparent);
   }
 
   /* The word sits a fifth of the way down and stays put when the answer
@@ -209,7 +205,7 @@
   }
   .term,
   .prompt {
-    font-family: var(--font-display);
+    font-family: var(--font-word);
     font-size: var(--word-size, 35px);
     line-height: 1.12;
     font-weight: var(--word-weight, 650);
@@ -232,9 +228,6 @@
     align-items: baseline;
     gap: 10px;
     color: var(--muted);
-  }
-  :global(:root[data-style='swiss']) .sub {
-    justify-content: flex-start;
   }
   .ipa {
     font: 400 15px/1.3 var(--mono);
@@ -299,21 +292,20 @@
     }
   }
   .main-tr {
-    font-family: var(--font-display);
+    font-family: var(--font-word);
     font-size: 24px;
     font-weight: 500;
     line-height: 1.3;
     letter-spacing: -0.015em;
     text-wrap: balance;
   }
-  /* One example on an editorial inset panel with a subtle left rule. */
+  /* One example on a calm editorial inset with a left accent rule. */
   .example {
     margin-top: 18px;
-    padding: 11px 14px;
-    border-radius: var(--radius-s);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-left: 2.5px solid color-mix(in srgb, var(--mark) 65%, transparent);
+    padding: 10px 14px;
+    border-radius: 3px var(--radius-s) var(--radius-s) 3px;
+    background: color-mix(in srgb, var(--text) 3.8%, var(--surface));
+    border-left: 2.5px solid color-mix(in srgb, var(--mark) 72%, transparent);
     text-align: left;
     font-size: 15px;
     line-height: 1.5;
@@ -330,13 +322,24 @@
     animation-delay: 80ms;
   }
   .more {
-    display: block;
-    margin-top: 10px;
-    padding: 10px 0;
-    min-height: 40px;
-    font-size: 13.5px;
-    color: var(--faint);
+    position: relative;
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 12px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text) 4.5%, var(--surface));
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
     text-align: left;
+  }
+  .more::after {
+    content: '';
+    position: absolute;
+    inset: -7px -4px;
   }
   .example b {
     font-weight: 650;

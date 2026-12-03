@@ -150,20 +150,21 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     background: var(--bg);
+    border-top: 1px solid var(--border);
     border-radius: var(--radius) var(--radius) 0 0;
-    /* The hairline keeps the edge visible over the scrim in dark mode. */
-    box-shadow: var(--shadow-lift), inset 0 0.5px 0 var(--hairline);
+    box-shadow: var(--shadow-lift);
     padding: 8px calc(16px + var(--sar)) calc(var(--sab) + 16px) calc(16px + var(--sal));
   }
   .grabber {
     width: 36px;
     height: 5px;
     border-radius: 3px;
-    background: var(--hairline);
+    background: var(--border-strong);
     margin: 0 auto 14px;
   }
   h2 {
     margin: 0 0 6px;
+    font-family: var(--font-display);
     font-size: 22px;
     font-weight: 700;
     letter-spacing: -0.02em;

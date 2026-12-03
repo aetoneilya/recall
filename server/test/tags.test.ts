@@ -164,19 +164,27 @@ describe('renaming, deleting and adding tags in a deck', () => {
 })
 
 describe('merging a deck in as a tag', () => {
-  it('cleans the deck name into a path and matches the tag case-sensitively', () => {
+  it('cleans the deck name into a path and folds case-only duplicates', () => {
     const ctx = makeCtx()
     const prog = createDeck(ctx.db, ctx.user.id, { name: 'Programming' }, ctx.now())
     const books = createDeck(ctx.db, ctx.user.id, { name: 'Books / Fiction' }, ctx.now())
     const a = addFact(ctx, books.id, 'Who wrote Dune?', ['books/fiction']).fact
     addFact(ctx, books.id, 'Who wrote Emma?', ['Books/Fiction'])
     mergeDecks(ctx.db, ctx.user.id, books.id, prog.id, { tag: true }, ctx.now())
-    expect(tagsOf(ctx, 'facts', a.id)).toEqual(['books/fiction', 'Books/Fiction'])
-    // Both facts share a creation time, so their order is not defined.
-    expect(searchFacts(ctx.db, ctx.user.id, { deck: prog.id }, ctx.now()).facts.map((f) => f.tags).sort((x, y) => y.length - x.length)).toEqual([['books/fiction', 'Books/Fiction'], ['Books/Fiction']])
-    // So a filter on the cleaned path finds them.
-    updateDeck(ctx.db, ctx.user.id, prog.id, { reviewFilter: { tags: ['Books / Fiction'] } })
+    expect(tagsOf(ctx, 'facts', a.id)).toEqual(['Books/Fiction'])
+    expect(searchFacts(ctx.db, ctx.user.id, { deck: prog.id }, ctx.now()).facts.map((f) => f.tags)).toEqual([['Books/Fiction'], ['Books/Fiction']])
+    // A filter on the cleaned path (any case) finds both.
+    updateDeck(ctx.db, ctx.user.id, prog.id, { reviewFilter: { tags: ['books / fiction'] } })
     expect(buildQueue(ctx.db, ctx.user.id, TZ, ctx.now(), { deckId: prog.id }).items.length).toBe(2)
+  })
+
+  it('allows case-only renames ("the guardian" → "The Guardian")', () => {
+    const ctx = makeCtx()
+    const en = deck(ctx)
+    const w = addWord(ctx, 'bone', { tags: ['the guardian'] })
+    const r = retagDeck(ctx.db, ctx.user.id, en.id, { kind: 'rename', from: 'the guardian', to: 'The Guardian' }, {}, ctx.now())
+    expect(r).toMatchObject({ words: 1, merged: false })
+    expect(tagsOf(ctx, 'words', w.id)).toEqual(['The Guardian'])
   })
 })
 

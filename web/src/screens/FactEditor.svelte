@@ -617,13 +617,14 @@
     display: inline-grid;
     grid-template-columns: 1fr 1fr;
     padding: 2px;
-    border-radius: 9px;
+    border-radius: var(--radius-s);
+    border: 1px solid var(--border);
     background: var(--surface-2);
   }
   .seg button {
     height: 28px;
     padding: 0 12px;
-    border-radius: 7px;
+    border-radius: calc(var(--radius-s) - 2px);
     font-size: 13px;
     font-weight: 500;
     color: var(--muted);
@@ -646,7 +647,7 @@
   .preview {
     min-height: 140px;
     padding: 12px 16px;
-    border-radius: 12px;
+    border-radius: var(--radius-m);
     border: 1px solid var(--border);
     background: var(--surface);
     font-size: 17px;
@@ -663,7 +664,8 @@
     gap: 10px;
     margin-top: -6px;
     padding: 10px 12px;
-    border-radius: 12px;
+    border-radius: var(--radius-m);
+    border: 1px solid color-mix(in srgb, var(--hard) 28%, transparent);
     background: var(--hard-bg);
     color: var(--hard);
     font-size: 14px;
@@ -859,7 +861,7 @@
     flex: none;
     padding: 10px calc(16px + var(--sar)) 10px calc(16px + var(--sal));
     background: var(--bg);
-    box-shadow: inset 0 0.5px 0 var(--hairline);
+    border-top: 1px solid var(--border);
   }
   .bar-row {
     display: flex;

@@ -2,7 +2,7 @@
 // acting user's id and only ever sees that user's rows: someone else's id
 // behaves as if it didn't exist.
 import {
-  CLAUDE_TAG, cleanReviewFilter, cleanTag, cleanWord, dedupeKey, DIRECTIONS, LIMITS, newCardState, retrievability, WORD_STATUSES,
+  CLAUDE_TAG, cleanReviewFilter, cleanTag, cleanWord, dedupeKey, DIRECTIONS, LIMITS, newCardState, preferTagLabel, retrievability, tagKey, WORD_STATUSES,
   type Author, type Card, type CardState, type Cefr, type CleanWord, type Deck, type Direction, type FsrsState, type ReviewFilter,
   type PartOfSpeech, type VerbForms, type Word, type WordInput, type WordStatus,
 } from '@recall/core'
@@ -378,12 +378,14 @@ export function mergeDecks(db: Db, userId: string, fromId: string, intoId: strin
     const out: MergeResult = { from: { id: from.id, name: from.name, deleted: false }, into: { id: into.id, name: into.name }, moved: { words: 0, facts: 0 }, skipped: [] }
     const at = now.toISOString()
     // Cleaned like any new tag: a deck named "Books / Fiction" becomes the
-    // path "Books/Fiction" rather than a tag no filter can name. Tags are
-    // case-sensitive, so "concurrency" doesn't stand for "Concurrency".
+    // path "Books/Fiction", folding case-only duplicates on the card.
     const name = cleanTag(from.name, LIMITS.tag)
     const withTag = (json: string) => {
       const tags = JSON.parse(json) as string[]
-      if (tag && name && !tags.includes(name) && tags.length < LIMITS.tags) tags.push(name)
+      if (!tag || !name) return JSON.stringify(tags)
+      const i = tags.findIndex((t) => tagKey(t) === tagKey(name))
+      if (i >= 0) tags[i] = preferTagLabel(tags[i]!, name)
+      else if (tags.length < LIMITS.tags) tags.push(name)
       return JSON.stringify(tags)
     }
     for (const [table, rows, kind] of [['words', words, 'word'], ['facts', facts, 'fact']] as const) {
@@ -733,7 +735,7 @@ export function differences(existing: Word, w: CleanWord): Record<string, unknow
 // A tags column holding `tag` or a tag under it ("Grammar" → "Grammar/Tenses");
 // bind with tagArgs(tag).
 export const tagWhere = (col: string) =>
-  `EXISTS (SELECT 1 FROM json_each(${col}) WHERE json_each.value = ? OR json_each.value LIKE ? ESCAPE '\\')`
+  `EXISTS (SELECT 1 FROM json_each(${col}) WHERE json_each.value = ? COLLATE NOCASE OR json_each.value LIKE ? ESCAPE '\\')`
 export const tagArgs = (tag: string) => [tag, tag.replace(/[\\%_]/g, (c) => '\\' + c) + '/%']
 // A search's tag or tags, blanks dropped.
 export const tagList = (t: string | string[] | undefined) => (Array.isArray(t) ? t : t ? [t] : []).filter((x) => x.trim())

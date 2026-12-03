@@ -68,7 +68,7 @@
     await session.moreNew(5)
     adding = false
   }
-  let week = $state<boolean[] | null>(null)
+  let week = $state<{ label: string; on: boolean }[] | null>(null)
   $effect(() => {
     if (!session.loaded || firstRun) return
     let live = true
@@ -123,32 +123,35 @@
         {/if}
       </div>
     {:else}
-      <svg class="mark" class:done={s.reviewed} width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
-        <circle cx="28" cy="28" r="27" />
-        <path d="M17 29l7.5 7.5L39.5 21" />
-      </svg>
-      <h2>{s.reviewed ? 'Done for now' : 'All caught up'}</h2>
-      {#if s.reviewed}
-        <div class="tally" aria-label="{s.reviewed} reviewed, {s.again} again, {s.fresh ?? 0} new, {minutes} minutes">
-          <span><b>{s.reviewed}</b><small>reviewed</small></span>
-          <span><b>{s.again}</b><small>again</small></span>
-          <span><b>{s.fresh ?? 0}</b><small>new</small></span>
-          <span><b>{minutes}</b><small>min</small></span>
-        </div>
-      {:else}
-        <p class="muted">Reviews and new cards appear here as they come due.</p>
-      {/if}
-      {#if back}
-        <p class="back">{comeBackText(back, session.now)}</p>
-      {/if}
-      {#if tomorrow !== null}
-        <p class="next"><Icon name="clock" size={16} /> {tomorrow ? `Tomorrow: ${tomorrow} ${tomorrow === 1 ? 'review' : 'reviews'}` : 'No reviews due tomorrow'}</p>
-      {/if}
-      {#if week}
-        <div class="week" aria-label="Studied {week.filter(Boolean).length} of the last 7 days">
-          {#each week as on, i (i)}<i class:on></i>{/each}
-        </div>
-      {/if}
+      <div class="hero-card">
+        <svg class="mark" class:done={s.reviewed} width="52" height="52" viewBox="0 0 56 56" aria-hidden="true">
+          <circle cx="28" cy="28" r="27" />
+          <path d="M17 29l7.5 7.5L39.5 21" />
+        </svg>
+        <h2>{s.reviewed ? 'Done for now' : 'All caught up'}</h2>
+        {#if !s.reviewed}
+          <p class="muted">Reviews and new cards appear here as they come due.</p>
+        {/if}
+        {#if back}
+          <p class="back">{comeBackText(back, session.now)}</p>
+        {/if}
+        {#if tomorrow !== null}
+          <p class="next"><Icon name="clock" size={15} /> {tomorrow ? `Tomorrow: ${tomorrow} ${tomorrow === 1 ? 'review' : 'reviews'}` : 'No reviews due tomorrow'}</p>
+        {/if}
+        {#if s.reviewed}
+          <div class="tally" aria-label="{s.reviewed} reviewed, {s.again} again, {s.fresh ?? 0} new, {minutes} minutes">
+            <span><b>{s.reviewed}</b><small>reviewed</small></span>
+            <span><b>{s.again}</b><small>again</small></span>
+            <span><b>{s.fresh ?? 0}</b><small>new</small></span>
+            <span><b>{minutes}</b><small>min</small></span>
+          </div>
+        {/if}
+        {#if week}
+          <div class="week" aria-label="Studied {week.filter((d) => d.on).length} of the last 7 days">
+            {#each week as d, i (i)}<span class="day" class:on={d.on} class:today={i === week.length - 1}><i></i>{d.label}</span>{/each}
+          </div>
+        {/if}
+      </div>
     {/if}
     {#if session.loaded && !firstRun}
 
@@ -243,17 +246,26 @@
     max-width: 300px;
     text-wrap: balance;
   }
-  /* Four tabular numbers in a crisp bordered stat strip. */
-  .tally {
+  .hero-card {
     width: 100%;
     max-width: 340px;
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    margin-top: 4px;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: var(--radius-m);
-    overflow: hidden;
+    border-radius: var(--radius);
+    padding: 20px 16px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  /* Four tabular numbers in a crisp bordered stat strip. */
+  .tally {
+    width: calc(100% + 32px);
+    margin: 8px -16px 4px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
     font-variant-numeric: tabular-nums;
   }
   .tally span {
@@ -267,30 +279,44 @@
     border-left: 1px solid var(--border);
   }
   .tally b {
-    font: 600 20px/1.15 var(--mono);
+    font: 600 19px/1.15 var(--mono);
   }
   .tally small {
-    font: 500 10.5px/1.2 var(--mono);
+    font: 500 10px/1.2 var(--mono);
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--muted);
   }
-  /* Studied days this week: seven crisp blocks, no streak counter. */
+  /* Studied days over the last 7 days, labelled by weekday initial. */
   .week {
-    display: flex;
-    gap: 5px;
-    margin-top: 2px;
+    width: 100%;
+    max-width: 248px;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+    margin-top: 6px;
   }
-  .week i {
-    width: 22px;
-    height: 6px;
-    border-radius: 2px;
+  .day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font: 600 10px/1 var(--mono);
+    color: var(--faint);
+  }
+  .day i {
+    width: 100%;
+    height: 7px;
+    border-radius: 3px;
     background: var(--surface-2);
     border: 1px solid var(--border);
   }
-  .week i.on {
+  .day.on i {
     background: var(--accent);
     border-color: var(--accent);
+  }
+  .day.today {
+    color: var(--text);
   }
   .missed {
     width: 100%;
@@ -337,19 +363,19 @@
   .next {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    font-size: 15px;
+    gap: 5px;
+    font-size: 14px;
     color: var(--muted);
   }
   /* Cards still waiting today: one quiet line, nothing to act on. */
   .back {
-    font-size: 15px;
+    font-size: 14px;
     color: var(--muted);
   }
 
   /* The session-end check: drawn once, the one celebratory moment. */
   .mark {
-    margin-bottom: 6px;
+    margin-bottom: 2px;
     fill: none;
     stroke-linecap: round;
     stroke-linejoin: round;
@@ -418,6 +444,7 @@
     font-size: 17px;
   }
   .bot {
+    border: 1px solid var(--border);
     border-radius: var(--radius-m);
     background: var(--surface);
     line-height: 1.35;

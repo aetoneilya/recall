@@ -26,16 +26,17 @@ export interface SeedWord {
 }
 
 const ex = (text: string, translation: string): Example => ({ text, translation })
-const WH = 'Wuthering Heights'
-const ECO = 'The Economist'
+const WH = 'Books/Wuthering Heights'
+const ECO = 'Articles/The Economist'
+const GDN = 'Articles/The Guardian'
 
 export const words: SeedWord[] = [
   { term: 'to frown', pos: 'verb', translations: ['хмуриться', 'морщить лоб'], ipa: 'fraʊn', examples: [ex('Heathcliff frowned at the letter and tossed it into the fire.', 'Хитклиф нахмурился, глядя на письмо, и бросил его в огонь.')], note: 'обычно frown at smb/smth — хмуро смотреть на кого-то', tags: [WH], cefr: 'B2', freqRank: 6800, plan: ['due', 'later'] },
   { term: 'moor', pos: 'noun', translations: ['вересковая пустошь', 'болото'], ipa: 'mʊr', examples: [ex('The wind howled across the moor all night.', 'Всю ночь над пустошью выл ветер.')], tags: [WH], cefr: 'C1', freqRank: 9800, plan: ['learning', 'later'] },
   { term: 'to loathe', pos: 'verb', translations: ['ненавидеть', 'питать отвращение'], ipa: 'loʊð', examples: [ex('She loathed the idea of moving back to the city.', 'Ей была отвратительна мысль о возвращении в город.')], note: 'сильнее, чем hate; звучит книжно', tags: [WH], cefr: 'C1', freqRank: 11200, plan: ['mastered', 'due'] },
   { term: 'sullen', pos: 'adjective', translations: ['угрюмый', 'мрачный', 'надутый'], ipa: 'ˈsʌlən', examples: [ex('A sullen silence settled over the kitchen.', 'На кухне повисло угрюмое молчание.')], tags: [WH], cefr: 'C1', freqRank: 12400, plan: ['later', 'due'] },
-  { term: 'to linger', pos: 'verb', translations: ['задерживаться', 'медлить', 'сохраняться'], ipa: 'ˈlɪŋɡɚ', examples: [ex('The smell of smoke lingered in the hall.', 'В прихожей ещё долго держался запах дыма.')], tags: ['The Guardian', 'vocab'], cefr: 'B2', freqRank: 7300, plan: ['mastered', 'due'] },
-  { term: 'wistful', pos: 'adjective', translations: ['задумчиво-грустный', 'тоскующий'], ipa: 'ˈwɪstfəl', examples: [ex('He gave a wistful smile when the train pulled away.', 'Когда поезд тронулся, он грустно улыбнулся.')], tags: ['vocab'], cefr: 'C2', freqRank: 15800, plan: ['later', 'due'] },
+  { term: 'to linger', pos: 'verb', translations: ['задерживаться', 'медлить', 'сохраняться'], ipa: 'ˈlɪŋɡɚ', examples: [ex('The smell of smoke lingered in the hall.', 'В прихожей ещё долго держался запах дыма.')], tags: [GDN], cefr: 'B2', freqRank: 7300, plan: ['mastered', 'due'] },
+  { term: 'wistful', pos: 'adjective', translations: ['задумчиво-грустный', 'тоскующий'], ipa: 'ˈwɪstfəl', examples: [ex('He gave a wistful smile when the train pulled away.', 'Когда поезд тронулся, он грустно улыбнулся.')], cefr: 'C2', freqRank: 15800, plan: ['later', 'due'] },
   { term: 'to scorn', pos: 'verb', translations: ['презирать', 'отвергать с презрением'], ipa: 'skɔrn', examples: [ex('They scorned every offer of help.', 'Они с презрением отвергали любую помощь.')], tags: [WH], cefr: 'C1', freqRank: 10900, plan: ['due', 'new'] },
   { term: 'uncouth', pos: 'adjective', translations: ['грубый', 'неотёсанный'], ipa: 'ʌnˈkuθ', examples: [ex('His uncouth manners shocked the guests.', 'Его грубые манеры шокировали гостей.')], tags: [WH], cefr: 'C2', freqRank: 21500, plan: ['later', 'later'] },
   { term: 'to brood', pos: 'verb', translations: ['размышлять', 'хандрить'], ipa: 'brud', examples: [ex('Stop brooding over what she said.', 'Перестань хандрить из-за её слов.')], note: 'brood over/about smth', cefr: 'C1', freqRank: 13900, plan: ['mastered', 'mastered'] },
@@ -68,7 +69,7 @@ export const words: SeedWord[] = [
   { term: "to hold one's tongue", pos: 'idiom', translations: ['держать язык за зубами', 'промолчать'], ipa: 'hoʊld wʌnz tʌŋ', examples: [ex('I wanted to argue but held my tongue.', 'Мне хотелось поспорить, но я промолчал.')], cefr: 'B2', freqRank: null, plan: ['later', 'due'] },
 
   // Added by Claude (tagged "claude"), and one the user dropped.
-  { term: 'to seethe', pos: 'verb', translations: ['кипеть (от злости)', 'бурлить'], ipa: 'sið', examples: [ex('He was seething with rage after the meeting.', 'После совещания он кипел от ярости.')], note: 'seethe with anger/rage; о злости, которую сдерживают', tags: ['The Guardian: “The art of losing your temper”', 'the guardian'], cefr: 'C1', freqRank: 18900, plan: 'claude' },
+  { term: 'to seethe', pos: 'verb', translations: ['кипеть (от злости)', 'бурлить'], ipa: 'sið', examples: [ex('He was seething with rage after the meeting.', 'После совещания он кипел от ярости.')], note: 'seethe with anger/rage; о злости, которую сдерживают', tags: [GDN], cefr: 'C1', freqRank: 18900, plan: 'claude' },
   { term: 'to fathom', pos: 'verb', translations: ['понимать', 'постигать'], ipa: 'ˈfæðəm', examples: [ex("I can't fathom why she left so suddenly.", 'Не могу понять, почему она так внезапно ушла.')], note: 'обычно в отрицании: can’t fathom', tags: [WH], cefr: 'C1', freqRank: 16100, plan: 'claude' },
   { term: 'brazen', pos: 'adjective', translations: ['наглый', 'бесстыдный'], ipa: 'ˈbreɪzən', examples: [ex('It was a brazen attempt to rewrite history.', 'Это была наглая попытка переписать историю.')], tags: [ECO], cefr: 'C2', freqRank: 17600, plan: 'claude' },
   { term: 'a blessing in disguise', pos: 'idiom', translations: ['не было бы счастья, да несчастье помогло'], ipa: 'ə ˈblɛsɪŋ ɪn dɪsˈɡaɪz', examples: [ex('Losing that job was a blessing in disguise.', 'Потеря той работы оказалась к лучшему.')], cefr: 'B2', freqRank: null, plan: 'claude' },
@@ -210,13 +211,11 @@ export const topics: SeedTopic[] = [
       {
         front: 'What does `ConcurrentHashMap.computeIfAbsent` guarantee?',
         back: 'The mapping function runs **at most once per key**, atomically: other threads asking for the same key wait.\n\nKeep the function short and never touch the same map inside it — that can deadlock.',
-        tags: ['notes'],
         plan: 'claude',
       },
       {
         front: 'What is a `CountDownLatch` for?',
         back: 'One-shot gate: threads `await()` until the count reaches zero via `countDown()`. Can\'t be reset — use `CyclicBarrier` for repeated rounds.',
-        tags: ['notes'],
         plan: 'claude',
       },
       {

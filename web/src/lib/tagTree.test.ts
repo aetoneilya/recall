@@ -56,4 +56,16 @@ describe('tag tree', () => {
     expect(tagLabel('a/b/c')).toEqual({ parent: 'a › b', leaf: 'c' })
     expect(tagLabel('claude')).toEqual({ parent: null, leaf: 'claude' })
   })
+
+  it('folds case-only duplicates into one canonical node', () => {
+    const t = tagTree([
+      { value: 'the guardian', n: 2 },
+      { value: 'The Guardian', n: 2 },
+      { value: 'the guardian/Opinion', n: 2 },
+    ])
+    expect(t.map((x) => [x.path, x.n])).toEqual([['The Guardian', 4]])
+    expect(t[0]!.children.map((x) => [x.path, x.n])).toEqual([['The Guardian/Opinion', 2]])
+    expect(tagState(['the guardian'], 'The Guardian')).toBe('on')
+    expect(toggleTag(['the guardian'], 'The Guardian')).toEqual([])
+  })
 })

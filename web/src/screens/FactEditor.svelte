@@ -28,7 +28,8 @@
   // has three or more); suspend, drop and delete (undoable). `id = 'new'`
   // writes new cards one after another into the chosen deck; with ?rule=1 it
   // starts a grammar rule and opens it after the add, to fill the pool.
-  // Edits save with one tap and on the way out, like the word editor.
+  // One tap saves the edits and goes back, and so does Back itself, as in the
+  // word editor.
   let { id }: { id: string } = $props()
   const isNew = $derived(id === 'new')
   const asRule = router.route.query.get('rule') === '1'
@@ -177,6 +178,13 @@
     } finally {
       saving = false
     }
+  }
+
+  // The button under the form: what was changed is saved, and back. Not
+  // saved, it stays; so does a rule just added, while it needs exercises.
+  async function done() {
+    if (!dirty) return back()
+    if ((await save()) && !(asRule && (exercises ?? 0) < 3)) back()
   }
 
   // Offline: the edit waits on the device (sent with the ratings) and shows
@@ -384,7 +392,7 @@
       {#if isNew}
         <button class="btn primary" onclick={add} disabled={!form.front.trim() || !!problem || !!dup || saving}>{saving ? 'Adding…' : `Add to ${deckName(form.deckId)}`}</button>
       {:else}
-        <button class="btn primary" onclick={() => save()} disabled={!dirty || !!problem || !!dup || saving}>{saving ? 'Saving…' : dirty ? 'Save' : 'Saved'}</button>
+        <button class="btn" class:primary={dirty || saving} onclick={done} disabled={(dirty && (!!problem || !!dup)) || saving}>{saving ? 'Saving…' : dirty ? 'Save' : 'Done'}</button>
       {/if}
     </div>
   {/if}

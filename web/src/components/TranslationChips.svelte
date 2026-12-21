@@ -1,10 +1,13 @@
 <script lang="ts">
+  import { flushSync } from 'svelte'
+  import { rewrite } from '../lib/translations.ts'
   import Icon from './Icon.svelte'
 
   // Translations as chips, main first. Tap a chip to select it: arrows move
-  // it, × removes it (always there). The trailing field adds one on Enter,
-  // "," or ";" (several at once when pasted); Enter on an empty field is
-  // passed on as `onsubmit` (e.g. "add the word").
+  // it, the pencil opens it for typing in place, × removes it (always there).
+  // The trailing field adds one on Enter, "," or ";" (several at once when
+  // pasted); Enter on an empty field is passed on as `onsubmit` (e.g. "add
+  // the word").
   let {
     value = $bindable([]),
     lang = 'ru',
@@ -15,6 +18,34 @@
 
   let text = $state('')
   let selected = $state<number | null>(null)
+  // The chip being rewritten, and its text so far. A comma is just a comma
+  // here: only the trailing field splits.
+  let editing = $state<number | null>(null)
+  let draft = $state('')
+  let editor: HTMLInputElement | undefined = $state()
+
+  // Focused inside the tap, or iOS keeps the keyboard down.
+  function edit(i: number) {
+    editing = i
+    draft = value[i]!
+    flushSync()
+    editor?.focus()
+    editor?.setSelectionRange(draft.length, draft.length)
+  }
+
+  function finish(keep = true) {
+    const i = editing
+    editing = null
+    selected = null
+    if (i !== null && keep) value = rewrite(value, i, draft)
+  }
+
+  function onEditKey(e: KeyboardEvent) {
+    if (e.key !== 'Enter' && e.key !== 'Escape') return
+    e.preventDefault()
+    e.stopPropagation()
+    finish(e.key === 'Enter')
+  }
 
   function commit(): boolean {
     const parts = text.split(/[;,]/).map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean)
@@ -61,15 +92,22 @@
 
 <div class="chips" role="list">
   {#each value as t, i (t)}
-    <span class="chip-t" class:main={i === 0} class:sel={selected === i} role="listitem">
-      {#if selected === i && i > 0}
-        <button type="button" class="mv" onclick={() => move(i, -1)} aria-label="Move “{t}” earlier"><Icon name="back" size={15} stroke={2.2} /></button>
+    <span class="chip-t" class:main={i === 0} class:sel={selected === i} class:editing={editing === i} role="listitem">
+      {#if editing === i}
+        <input class="edit" bind:this={editor} bind:value={draft} onkeydown={onEditKey} onblur={() => finish()} maxlength="200" {lang} enterkeyhint="done" autocomplete="off" aria-label="Translation {i + 1}" />
+      {:else}
+        {#if selected === i && i > 0}
+          <button type="button" class="mv" onclick={() => move(i, -1)} aria-label="Move “{t}” earlier"><Icon name="back" size={15} stroke={2.2} /></button>
+        {/if}
+        <button type="button" class="txt" {lang} onclick={() => (selected = selected === i ? null : i)} aria-pressed={selected === i}>{t}</button>
+        {#if selected === i && i < value.length - 1}
+          <button type="button" class="mv" onclick={() => move(i, 1)} aria-label="Move “{t}” later"><Icon name="chevron" size={15} stroke={2.2} /></button>
+        {/if}
+        {#if selected === i}
+          <button type="button" class="mv" onclick={() => edit(i)} aria-label="Edit “{t}”"><Icon name="edit" size={16} stroke={2} /></button>
+        {/if}
+        <button type="button" class="x" onclick={() => remove(i)} aria-label="Remove “{t}”"><Icon name="x" size={14} stroke={2.2} /></button>
       {/if}
-      <button type="button" class="txt" {lang} onclick={() => (selected = selected === i ? null : i)} aria-pressed={selected === i}>{t}</button>
-      {#if selected === i && i < value.length - 1}
-        <button type="button" class="mv" onclick={() => move(i, 1)} aria-label="Move “{t}” later"><Icon name="chevron" size={15} stroke={2.2} /></button>
-      {/if}
-      <button type="button" class="x" onclick={() => remove(i)} aria-label="Remove “{t}”"><Icon name="x" size={14} stroke={2.2} /></button>
     </span>
   {/each}
   <input
@@ -107,6 +145,10 @@
   }
   .chip-t.sel {
     box-shadow: inset 0 0 0 1.5px var(--accent);
+  }
+  /* The whole row, so a long one is seen while it is typed. */
+  .chip-t.editing {
+    flex: 1 1 100%;
   }
   .txt {
     min-height: 40px;
@@ -146,6 +188,14 @@
     font-size: 16px;
     background: transparent;
     border-color: transparent;
+  }
+  .edit {
+    flex: 1;
+    min-width: 0;
+    padding: 7px 11px;
+  }
+  .main .edit {
+    font-weight: 600;
   }
   /* The field around it shows the focus. */
   input:focus {

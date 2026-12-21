@@ -55,7 +55,7 @@
   {/if}
 
   <div class="field">
-    <span class="field-label">Translations <em>main first · tap one to move it</em></span>
+    <span class="field-label">Translations <em>main first · tap one to fix or move</em></span>
     <div class="box"><TranslationChips bind:value={form.translations} bind:input={translationInput} lang={native} {onsubmit} /></div>
   </div>
 

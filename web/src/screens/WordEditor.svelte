@@ -19,8 +19,9 @@
   import { formFrom, formToInput, type WordForm } from '../lib/wordForm.ts'
   import { words } from '../lib/words.svelte.ts'
 
-  // A word with all its fields and both cards. Edits save with one tap (and
-  // on the way out, so Back never loses them); drop and delete are undoable.
+  // A word with all its fields and both cards. One tap saves the edits and
+  // goes back to where it was opened from (Back saves them too, so nothing is
+  // lost); drop and delete are undoable.
   let { id }: { id: string } = $props()
 
   let word = $state.raw<WordItem | null>(null)
@@ -89,6 +90,12 @@
     } finally {
       saving = false
     }
+  }
+
+  // The button under the form: what was changed is saved, and back. Not
+  // saved, it stays here.
+  async function done() {
+    if (!dirty || (await save())) back()
   }
 
   // Offline: the edit waits on the device (sent with the ratings) and shows
@@ -186,7 +193,7 @@
         {#if word.status === 'rejected'}<span class="chip status rejected">dropped</span>{/if}
       </div>
 
-      <WordFields bind:form onsubmit={() => void save()} tags={((session.decks[word.deckId] as Partial<DeckWithCounts> | undefined)?.tags ?? []).map((t) => t.tag)} />
+      <WordFields bind:form onsubmit={() => dirty && void done()} tags={((session.decks[word.deckId] as Partial<DeckWithCounts> | undefined)?.tags ?? []).map((t) => t.tag)} />
 
       {#if word.status === 'active' || word.cards.forward?.reps || word.cards.reverse?.reps}
         <div class="section-label">Cards</div>
@@ -205,7 +212,7 @@
   {#if form && word}
     <div class="action-bar">
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-      <button class="btn primary" onclick={() => save()} disabled={!dirty || !!problem || saving}>{saving ? 'Saving…' : dirty ? 'Save' : 'Saved'}</button>
+      <button class="btn" class:primary={dirty || saving} onclick={done} disabled={(dirty && !!problem) || saving}>{saving ? 'Saving…' : dirty ? 'Save' : 'Done'}</button>
     </div>
   {/if}
 </div>

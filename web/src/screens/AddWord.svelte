@@ -76,7 +76,7 @@
   let timer: ReturnType<typeof setTimeout> | undefined
   let dictTimer: ReturnType<typeof setTimeout> | undefined
   let dictAbort: AbortController | undefined
-  let lastDictFor = { q: '', entries: [] as AutofillResult[] }
+  let lastDictFor = $state.raw({ q: '', entries: [] as AutofillResult[] })
 
   const key = (t: string, c: string) => `${t.replace(/\s+/g, ' ').trim().toLowerCase()}|${c.replace(/\s+/g, ' ').trim()}`
   const isCyrillic = (s: string) => /[а-яё]/i.test(s)
@@ -178,7 +178,8 @@
     if (!forceAi && !c.trim() && lastDictFor.q === key(t, '') && lastDictFor.entries.length) {
       const first = lastDictFor.entries[0]!
       if (first.exact || (viaEnter && isCyrillic(t))) {
-        dictMatches = []
+        // The other English words for a Russian one stay on offer.
+        dictMatches = isCyrillic(t) ? lastDictFor.entries.slice(1, 5) : []
         apply(first, c, viaEnter, true)
         return
       }
@@ -263,13 +264,18 @@
     if (viaEnter) void tick().then(() => translationInput?.focus())
   }
 
-  function onTermKey(e: KeyboardEvent) {
-    if (e.key !== 'Enter') return
-    e.preventDefault()
+  // Enter on the word and the button below: adds it, once it is filled in.
+  function go() {
     if (!term.trim()) return
     if (phase === 'ready' && filledFor === key(term, context)) void submit()
     else if (phase !== 'loading') void fill(term, context, true)
     else addWhenFilled = true
+  }
+
+  function onTermKey(e: KeyboardEvent) {
+    if (e.key !== 'Enter') return
+    e.preventDefault()
+    go()
   }
 
   // The sentence is one line: Enter there works like Enter on the word.
@@ -448,11 +454,16 @@
   }
 
   const altLabel = (a: Draft) => [a.term !== term.trim() ? a.term : null, posLabel(a.pos), a.translations[0]].filter(Boolean).join(' ')
-  const actionLabel = $derived(
-    phase === 'loading' && addWhenFilled
-      ? 'Adding when it’s filled in…'
-      : dupActive ? (toMerge.length ? `Add ${toMerge.length === 1 ? `“${toMerge[0]}”` : `${toMerge.length} translations`} to “${duplicate!.term}”` : `Open “${duplicate!.term}”`) : curDeck ? `Add to ${curDeck.name}` : 'Add',
-  )
+  // A Russian word: the English one the button is about (fill's own choice).
+  const picked = $derived(isCyrillic(term) && !context.trim() && lastDictFor.q === key(term, '') ? lastDictFor.entries[0] : undefined)
+  const actionLabel = $derived.by(() => {
+    const to = curDeck ? ` to ${curDeck.name}` : ''
+    if (phase === 'loading' && addWhenFilled) return 'Adding when it’s filled in…'
+    if (picked) return picked.duplicate ? `Show “${picked.draft.term}”` : `Add “${picked.draft.term}”${to}`
+    if (!dupActive) return `Add${to}`
+    const n = toMerge.length
+    return n ? `Add ${n === 1 ? `“${toMerge[0]}”` : `${n} translations`} to “${duplicate!.term}”` : `Open “${duplicate!.term}”`
+  })
 </script>
 
 <div class="editor">
@@ -497,6 +508,7 @@
             <b>{m.draft.term}</b>
             {#if posLabel(m.draft.pos)}<span class="pos">{posLabel(m.draft.pos)}</span>{/if}
             <span class="muted">{m.draft.translations[0] ?? ''}</span>
+            {#if m.duplicate}<span class="have" role="img" aria-label="already in your words"><Icon name="check" size={14} stroke={2.6} /></span>{/if}
           </button>
         {/each}
       </div>
@@ -576,7 +588,7 @@
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     <button
       class="btn primary"
-      onclick={() => (phase === 'loading' ? (addWhenFilled = true) : void submit())}
+      onclick={go}
       disabled={!term.trim() || (phase === 'loading' && addWhenFilled)}>{actionLabel}</button
     >
   </div>
@@ -713,6 +725,10 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
+  }
+  .have {
+    display: inline-flex;
+    color: var(--accent);
   }
   .ask-ai {
     display: inline-flex;

@@ -301,11 +301,11 @@ function seed() {
     const ps = planState(k < 3 ? (['later', 'due', 'mastered'] as const)[k]! : 'new', 300 + k, now)
     db.cards.push({ id: id('cd'), wordId: null, factId: fact.id, direction: 'forward', suspended: false, schedule: ps.state })
   })
-  // Programming: Q&A cards, one tag per subject. Its review leaves Databases out (a filter demo).
+  // Programming: Q&A cards, one tag per subject. Its review is narrowed to one of them (a filter demo).
   const prog: MockDeck = {
     id: 'dk_programming', name: 'Programming', targetLang: null, nativeLang: null, newPerDay: 5,
     forwardEnabled: true, reverseEnabled: true, reverseAfterDays: null, typeAnswer: 'off',
-    reviewFilter: { tags: ['Concurrency', 'Java Core'] }, createdAt: iso(now - 90 * D),
+    reviewFilter: { tags: ['Concurrency'] }, createdAt: iso(now - 90 * D),
   }
   db.decks.push(prog)
   seedTopics.forEach((t, ti) => {

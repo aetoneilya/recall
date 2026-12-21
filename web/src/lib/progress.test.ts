@@ -15,7 +15,7 @@ describe('progress numbers', () => {
   })
 
   it('tells time in hours and minutes', () => {
-    expect([duration(29_000), duration(90_000), duration(3_600_000), duration(11_820_000)]).toEqual(['0 min', '2 min', '1 h', '3 h 17 min'])
+    expect([duration(29_000), duration(90_000), duration(3_600_000), duration(11_820_000)]).toEqual(['0 min', '2 min', '1 h', '3 h 17 min'].map((t) => t.replaceAll(' ', '\u00a0')))
   })
 
   it('lines both directions up by state; suspended only when some are', () => {

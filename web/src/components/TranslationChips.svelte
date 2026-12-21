@@ -109,6 +109,7 @@
     box-shadow: inset 0 0 0 1.5px var(--accent);
   }
   .txt {
+    min-height: 40px;
     padding: 6px 4px 6px 11px;
     font-size: 16px;
     line-height: 1.3;

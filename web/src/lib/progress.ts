@@ -10,11 +10,11 @@ export function monthChange(growth: Dashboard['growth']): number | null {
 
 export const signed = (n: number): string => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${Math.abs(n).toLocaleString('en-US')}`
 
+// "3 h 17 min", never broken between lines.
 export function duration(ms: number): string {
   const min = Math.round(ms / 60000)
-  if (min < 60) return `${min} min`
   const h = Math.floor(min / 60)
-  return min % 60 ? `${h} h ${min % 60} min` : `${h} h`
+  return [...(h ? [`${h} h`] : []), ...(min % 60 || !h ? [`${min % 60} min`] : [])].join(' ').replaceAll(' ', '\u00a0')
 }
 
 export interface StateRow {

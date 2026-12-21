@@ -214,10 +214,10 @@
             </tr>
           {/each}
           <tr class="ret">
-            <th scope="row">Remembered<span class="sub">in the last 30 days</span></th>
+            <th scope="row">Remembered<span class="sub">reviews in 30 days</span></th>
             {#each dirs as x (x.d)}
               {@const r = data.retention[x.d]}
-              <td class:off={!data.counts.directions[x.d].enabled}><b>{pct(r.rate)}</b>{#if r.reviews}<span class="sub">{fmt(r.reviews)} {r.reviews === 1 ? 'review' : 'reviews'}</span>{/if}</td>
+              <td class:off={!data.counts.directions[x.d].enabled}><b>{pct(r.rate)}</b>{#if r.reviews}<span class="sub">of {fmt(r.reviews)}</span>{/if}</td>
             {/each}
           </tr>
         </tbody>
@@ -448,6 +448,10 @@
   }
   .ret b {
     font-weight: 650;
+  }
+  /* Wraps on the narrowest screens rather than push the numbers out. */
+  .ret .sub {
+    white-space: normal;
   }
   .stack {
     display: flex;

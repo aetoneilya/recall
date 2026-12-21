@@ -258,6 +258,15 @@ export function dropWord(list: QueueItem[], id: string): QueueItem[] {
   return list.filter((it) => itemOf(it).id !== id)
 }
 
+// And back, for an undo: its cards where they stood in the list before.
+export function putBackItems(list: QueueItem[], before: QueueItem[], id: string): QueueItem[] {
+  const out = [...list]
+  before.forEach((it, i) => {
+    if (itemOf(it).id === id && !out.some((x) => x.card.id === it.card.id)) out.splice(Math.min(i, out.length), 0, it)
+  })
+  return out
+}
+
 // The card on screen keeps the exercises it is being answered with, though a
 // refresh brings a newly picked set for it.
 export function keepExercises(cur: QueueItem, fresh: QueueItem): QueueItem {

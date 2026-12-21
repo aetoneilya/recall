@@ -121,6 +121,62 @@ describe('undo', () => {
   })
 })
 
+describe('a card dropped here', () => {
+  it('leaves at once; undone, it is back on screen as it was, though the next one is open', async () => {
+    h.byDeck = { A: [item('a'), item('b'), item('c')] }
+    const session = await open('2026-10-21T09:00:00Z')
+    vi.advanceTimersByTime(300)
+    session.reveal()
+    const putBack = session.takeOut('a')
+    expect(session.current?.card.id).toBe('cd_b_forward')
+    expect(session.revealed).toBe(false)
+    vi.advanceTimersByTime(300)
+    session.reveal()
+    putBack()
+    expect(session.current?.card.id).toBe('cd_a_forward')
+    expect(session.revealed).toBe(true)
+    expect(ids(session)).toEqual(['cd_a_forward', 'cd_b_forward', 'cd_c_forward'])
+    expect(session.stats.reviewed).toBe(0)
+  })
+
+  it('from the Cards tab: undone, it is back in its place and the card on screen stays', async () => {
+    h.byDeck = { A: [item('a'), item('b'), item('c')] }
+    const session = await open('2026-10-21T09:00:00Z')
+    const putBack = session.takeOut('b')
+    expect(ids(session)).toEqual(['cd_a_forward', 'cd_c_forward'])
+    putBack()
+    expect(ids(session)).toEqual(['cd_a_forward', 'cd_b_forward', 'cd_c_forward'])
+    expect(session.current?.card.id).toBe('cd_a_forward')
+  })
+
+  it("doesn't come back with a queue asked for before the drop", async () => {
+    h.byDeck = { A: [item('a'), item('b')] }
+    const session = await open('2026-10-21T09:00:00Z')
+    const onItsWay = session.refresh()
+    session.takeOut('a')
+    await onItsWay
+    expect(ids(session)).toEqual(['cd_b_forward'])
+    // Restored later, the server's next queue has it.
+    vi.advanceTimersByTime(1000)
+    await session.refresh()
+    expect(ids(session)).toEqual(['cd_a_forward', 'cd_b_forward'])
+  })
+
+  it('undone from another deck: back in its own', async () => {
+    h.byDeck = { A: [item('a1'), item('a2')], B: [item('b1', 'B')] }
+    const session = await open('2026-10-21T12:00:00Z')
+    const putBack = session.takeOut('a1')
+    session.selectDeck('B')
+    await session.refresh()
+    putBack()
+    expect(session.current?.card.id).toBe('cd_b1_forward')
+    h.offline = true
+    session.selectDeck('A')
+    await session.refresh()
+    expect(ids(session)).toEqual(['cd_a1_forward', 'cd_a2_forward'])
+  })
+})
+
 describe('a new study day in a warm session', () => {
   it('rolls over on resume, offline: the buried sibling shows and the tally starts again', async () => {
     h.byDeck = { A: [item('w'), item('w', 'A', 'reverse')] }

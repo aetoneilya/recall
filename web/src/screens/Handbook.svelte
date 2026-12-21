@@ -2,6 +2,7 @@
   import Header from '../components/Header.svelte'
   import Icon from '../components/Icon.svelte'
   import Markdown from '../components/Markdown.svelte'
+  import SearchBox from '../components/SearchBox.svelte'
   import { api, kv } from '../lib/app.svelte.ts'
   import { facts } from '../lib/facts.svelte.ts'
   import { renderInline } from '../lib/markdown.ts'
@@ -76,10 +77,7 @@
 <div class="screen">
   {#if !topic}
     <Header title="Grammar handbook" />
-    <div class="searchbox">
-      <Icon name="search" size={18} />
-      <input type="search" bind:value={q} placeholder="Search the handbook" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search" />
-    </div>
+    <div class="search"><SearchBox bind:value={q} placeholder="Search the handbook" /></div>
     {#if error}
       <div class="empty"><Icon name="offline" size={40} stroke={1.4} /><p><strong>Couldn't open the handbook</strong>{error}</p><button class="btn" onclick={load}>Try again</button></div>
     {:else if !data}
@@ -148,7 +146,7 @@
 </div>
 
 <style>
-  .searchbox {
+  .search {
     margin-bottom: 12px;
   }
   .topic {

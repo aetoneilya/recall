@@ -2,6 +2,7 @@
   import { filterTree, tagState, tagTree, toggleTag, type TagNode } from '../lib/tagTree.ts'
   import { haptic } from '../lib/telegram.ts'
   import Icon from './Icon.svelte'
+  import SearchBox from './SearchBox.svelte'
 
   // Tags as a tree: top-level tags with counts, a chevron to open their
   // children. A tap picks a tag (cards with it, or with any tag under it),
@@ -58,10 +59,7 @@
 {/snippet}
 
 {#if many}
-  <div class="searchbox">
-    <Icon name="search" size={16} />
-    <input type="search" bind:value={q} placeholder="Find a tag" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Find a tag" />
-  </div>
+  <div class="search"><SearchBox bind:value={q} placeholder="Find a tag" label="Find a tag" /></div>
 {/if}
 <div class="tree" role="group" aria-label="Tags">
   {@render rows(visibleRoots, 0)}
@@ -75,7 +73,7 @@
 </div>
 
 <style>
-  .searchbox {
+  .search {
     margin-bottom: 8px;
   }
   .tree {

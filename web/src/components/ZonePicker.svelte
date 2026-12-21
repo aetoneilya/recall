@@ -1,6 +1,7 @@
 <script lang="ts">
   import { allZones, searchZones, zoneLabel, zoneOffset } from '../lib/settings.ts'
   import Icon from './Icon.svelte'
+  import SearchBox from './SearchBox.svelte'
 
   // Every time zone, found by city, region or offset. Lives inside a
   // disclosure, so the ~400 zones are listed only when it's opened.
@@ -12,11 +13,7 @@
 </script>
 
 <div class="zones">
-  <div class="searchbox">
-    <Icon name="search" size={18} />
-    <!-- svelte-ignore a11y_autofocus -->
-    <input autofocus type="search" bind:value={q} placeholder="City or region" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search time zones" />
-  </div>
+  <div class="search"><SearchBox bind:value={q} placeholder="City or region" label="Search time zones" autofocus /></div>
   <div class="list" role="listbox" aria-label="Time zones">
     {#each hits as z (z)}
       <button class="zone" role="option" aria-selected={z === value} onclick={() => onpick(z)}>
@@ -34,7 +31,7 @@
   .zones {
     padding-top: 12px;
   }
-  .searchbox {
+  .search {
     margin: 0 12px 6px;
   }
   .list {

@@ -7,6 +7,7 @@
   import { errorText, showToast, type ToastAction } from '../lib/toast.svelte.ts'
   import ConfirmButton from './ConfirmButton.svelte'
   import Icon from './Icon.svelte'
+  import SearchBox from './SearchBox.svelte'
   import Sheet from './Sheet.svelte'
 
   // A deck's tags as a tree with counts. Tap one: rename it (with
@@ -131,10 +132,7 @@
 <Sheet title="Tags in {deckName}" {onclose}>
   {#if tree.length}
     {#if list.length > 8}
-      <div class="searchbox">
-        <Icon name="search" size={16} />
-        <input type="search" bind:value={q} placeholder="Find a tag" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Find a tag" />
-      </div>
+      <div class="search"><SearchBox bind:value={q} placeholder="Find a tag" label="Find a tag" /></div>
     {/if}
     <div class="tree">
       {@render rows(shown, 0)}
@@ -147,7 +145,7 @@
 </Sheet>
 
 <style>
-  .searchbox {
+  .search {
     margin-bottom: 8px;
   }
   .none {

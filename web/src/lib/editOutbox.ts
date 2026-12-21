@@ -1,4 +1,5 @@
-// Edits made in the word and fact editors while offline. Each card's
+// Edits made in the word and fact editors while offline, and cards dropped or
+// restored (online too: the screen doesn't wait for the server). Each card's
 // latest changes wait here (persisted), merged into one patch, until they
 // can be sent; a patch is idempotent, so resending is harmless.
 import { AuthError, HttpError, NetworkError } from './api.ts'

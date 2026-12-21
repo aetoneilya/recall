@@ -822,6 +822,11 @@ button.row:active {
   color: var(--muted);
 }
 
+/* The field has its own ✕ (SearchBox.svelte). */
+.searchbox input::-webkit-search-cancel-button {
+  display: none;
+}
+
 /* Empty and error states: an icon, one line that says what this place is
    for, and the next action. */
 .empty {

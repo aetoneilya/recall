@@ -8,7 +8,7 @@
   import WordFields from '../components/WordFields.svelte'
   import { NetworkError } from '../lib/api.ts'
   import { api, editOutbox } from '../lib/app.svelte.ts'
-  import { dropCard } from '../lib/drop.ts'
+  import { dropCard, restoreCard } from '../lib/drop.ts'
   import { session } from '../lib/review.svelte.ts'
   import { back } from '../lib/router.svelte.ts'
   import { shortDate } from '../lib/settings.ts'
@@ -126,10 +126,13 @@
   async function drop(on: boolean) {
     if (!word || !form) return
     if (dirty && !(await save({ quiet: true }))) return
-    const w = word
-    if (!(await dropCard('word', w.id, w.term, on))) return
-    if (on) back()
-    else word = { ...w, status: 'active' }
+    if (on) {
+      dropCard('word', word.id, word.term)
+      back()
+    } else {
+      restoreCard('word', word.id, word.term)
+      word = { ...word, status: 'active' }
+    }
   }
 
   function remove() {

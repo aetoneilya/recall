@@ -68,16 +68,40 @@ function searched(words: WordItem[], facts: FactItem[], deckId: string, f: Libra
   return out
 }
 
+// How close a search is to what a card is called (a word, its translations; a
+// question): 0 the whole name, 1 its first words, 2 its beginning, 3 the
+// beginning of a word in it, 4 some part of it, 5 found elsewhere (an example,
+// the answer, a tag).
+export function closeness(names: string[], q: string): number {
+  const plain = (s: string) => sortKey(s).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  const needle = plain(q)
+  if (!needle) return 0
+  const of = (n: string) => (n === needle ? 0 : n.startsWith(`${needle} `) ? 1 : n.startsWith(needle) ? 2 : n.includes(` ${needle}`) ? 3 : n.includes(needle) ? 4 : 5)
+  return Math.min(5, ...names.map((n) => of(plain(n))))
+}
+
 export function libraryRows(words: WordItem[], facts: FactItem[], deckId: string, f: LibraryFilter): Row[] {
   const rf = asReviewFilter(f)
   const out = searched(words, facts, deckId, f).filter((r) => inReviewFilter(rf, cardFacts(r)) && (!f.state || statesOf(r).has(f.state)))
+  // Searching, the default order is the best match first.
+  const rank = new Map(out.map((r) => [r.id, closeness(r.kind === 'word' ? [r.item.term, ...r.item.translations] : [r.item.front], f.q)]))
   const by: Record<LibrarySort, (a: Row, b: Row) => number> = {
-    recent: (a, b) => created(b).localeCompare(created(a)) || a.id.localeCompare(b.id),
+    recent: (a, b) => rank.get(a.id)! - rank.get(b.id)! || created(b).localeCompare(created(a)) || a.id.localeCompare(b.id),
     alpha: (a, b) => sortKey(title(a)).localeCompare(sortKey(title(b))),
     freq: (a, b) => ((a.kind === 'word' ? a.item.freqRank : null) ?? Infinity) - ((b.kind === 'word' ? b.item.freqRank : null) ?? Infinity) || sortKey(title(a)).localeCompare(sortKey(title(b))),
     difficulty: (a, b) => lapses(b) - lapses(a) || sortKey(title(a)).localeCompare(sortKey(title(b))),
   }
   return out.sort(by[f.sort])
+}
+
+// What a search finds in the other decks: said under this deck's own list, so a
+// card isn't taken for missing because another deck has it.
+export function elsewhere(words: WordItem[], facts: FactItem[], decks: { id: string; name: string }[], deckId: string, f: Pick<LibraryFilter, 'q' | 'type'>): { id: string; name: string; rows: Row[] }[] {
+  if (f.q.trim().length < 2) return []
+  return decks
+    .filter((d) => d.id !== deckId)
+    .map(({ id, name }) => ({ id, name, rows: libraryRows(words, facts, id, { ...emptyLibraryFilter(), q: f.q, type: f.type }) }))
+    .filter((d) => d.rows.length)
 }
 
 // The count line's "n of total": the deck's cards under the status picked alone

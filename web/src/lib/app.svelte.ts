@@ -194,10 +194,16 @@ async function flushOnce(): Promise<boolean> {
     if (!kv.confirmed) return false
   }
   if (wordOutbox?.size) void flushWords()
-  if (editOutbox?.size) void flushEdits()
-  if (!outbox || outbox.size === 0) return true
+  // Waited for: a queue fetched next has the edits in it, so a card dropped
+  // here doesn't come back with it.
+  const edits = editOutbox?.size ? flushEdits() : null
+  if (!outbox || outbox.size === 0) {
+    await edits
+    return true
+  }
   status.syncing = true
   const r = await outbox.flush()
+  await edits
   status.syncing = false
   status.syncFailed = !r.ok
   if (r.ok) {
@@ -221,7 +227,7 @@ export function signedIn(): void {
 let editsRun: Promise<void> | null = null
 let wordsRun: Promise<void> | null = null
 
-// Uploads edits made offline; a refused one is said. Once per upload, so the
+// Uploads the edits waiting here; a refused one is said. Once per upload, so the
 // toast and the version bump don't repeat for a second caller.
 function flushEdits(): Promise<void> {
   editsRun ??= sendEdits().finally(() => (editsRun = null))
@@ -233,7 +239,7 @@ async function sendEdits(): Promise<void> {
   if (!r.sent && !r.failed.length) return
   status.wordsVersion++
   status.factsVersion++
-  if (r.failed.length) showToast(`${r.failed.length === 1 ? 'An edit' : `${r.failed.length} edits`} made offline not saved: ${r.failed[0]!.error}`, { ms: 4000 })
+  if (r.failed.length) showToast(`${r.failed.length === 1 ? 'An edit' : `${r.failed.length} edits`} not saved: ${r.failed[0]!.error}`, { ms: 4000 })
 }
 
 function flushWords(): Promise<void> {

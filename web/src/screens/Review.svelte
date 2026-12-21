@@ -264,10 +264,19 @@
     else nextItem()
   }
 
-  const commit = (r: Rating) => {
-    // Kept so an undo brings the card back with its verdict.
+  // Kept so an undo brings the card back with its verdict.
+  const keepVerdict = () => {
     if (item && check) session.typedAnswers[item.card.id] = { answer, check }
+  }
+  const commit = (r: Rating) => {
+    keepVerdict()
     return session.rate(r, exercises && exResults.length ? { exercises: exResults } : {})
+  }
+  function drop() {
+    if (!item) return
+    keepVerdict()
+    if (item.kind === 'word') dropCard('word', item.word.id, item.word.term)
+    else dropCard('fact', item.fact.id, item.fact.front)
   }
 
   const intervals = $derived.by(() => {
@@ -713,13 +722,13 @@
               ontoken={tapToken}
               onbad={badItem}
               onedit={() => navigate(`/fact/${item.fact.id}?from=/`)}
-              ondrop={() => void dropCard('fact', item.fact.id, item.fact.front)}
+              ondrop={drop}
               onread={() => readTheory(item.fact)}
             />
           {:else if item.kind === 'fact'}
-            <FactCard {item} revealed={session.revealed} onedit={() => navigate(`/fact/${item.fact.id}?from=/`)} ondrop={() => void dropCard('fact', item.fact.id, item.fact.front)} onread={isGrammar(item.fact) ? () => readTheory(item.fact) : undefined} />
+            <FactCard {item} revealed={session.revealed} onedit={() => navigate(`/fact/${item.fact.id}?from=/`)} ondrop={drop} onread={isGrammar(item.fact) ? () => readTheory(item.fact) : undefined} />
           {:else}
-            <WordCard {item} revealed={session.revealed} typed={answer} {check} {langs} onedit={() => navigate(`/word/${item.word.id}?from=/`)} ondrop={() => void dropCard('word', item.word.id, item.word.term)} />
+            <WordCard {item} revealed={session.revealed} typed={answer} {check} {langs} onedit={() => navigate(`/word/${item.word.id}?from=/`)} ondrop={drop} />
           {/if}
           {#if dir && lean && intervals && armReady}
             <div class="wash {dir} {tone[lean]}" style="opacity: {pull * 0.6}"></div>

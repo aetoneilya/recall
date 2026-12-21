@@ -1,6 +1,6 @@
 import { BATCH, newCardState, type CardState, type Direction, type Fact, type FactQueueItem, type QueueItem, type Word, type WordQueueItem } from '@recall/core'
 import { describe, expect, it } from 'vitest'
-import { applyRating, buildQueue, counts, deckCounts, dropWord, emptyQueue, GAP_CARDS, GAP_MS, keepExercises, LEARN_AHEAD_MS, nextItem, patchFact, patchWord, peekNext, practiceStep, RECENT_MAX, rested, shownCard, upcoming, withSchedules, type QueueState, type Shown } from './queue.ts'
+import { applyRating, buildQueue, counts, deckCounts, dropWord, emptyQueue, GAP_CARDS, GAP_MS, keepExercises, LEARN_AHEAD_MS, nextItem, patchFact, patchWord, peekNext, practiceStep, putBackItems, RECENT_MAX, rested, shownCard, upcoming, withSchedules, type QueueState, type Shown } from './queue.ts'
 
 const day = { timeZone: 'Europe/Moscow', startHour: 4 }
 // 13:00 MSK; the study day ends at 04:00 MSK tomorrow.
@@ -454,6 +454,10 @@ describe('patchWord / dropWord', () => {
 
   it('drops every card of a deleted word', () => {
     expect(ids(dropWord(list, 'n1'))).toEqual(['c3'])
+    // And back where they were, once, into a list that has changed since.
+    expect(ids(putBackItems(dropWord(list, 'n1'), list, 'n1'))).toEqual(['c1', 'c2', 'c3'])
+    expect(ids(putBackItems(list, list, 'n1'))).toEqual(['c1', 'c2', 'c3'])
+    expect(ids(putBackItems([], list, 'n1'))).toEqual(['c1', 'c2'])
   })
 })
 

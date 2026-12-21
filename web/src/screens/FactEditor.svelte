@@ -12,7 +12,7 @@
   import { api, editOutbox } from '../lib/app.svelte.ts'
   import { HttpError, NetworkError } from '../lib/api.ts'
   import { autogrow } from '../lib/autogrow.ts'
-  import { dropCard } from '../lib/drop.ts'
+  import { dropCard, restoreCard } from '../lib/drop.ts'
   import { duplicateFact } from '../lib/factFilter.ts'
   import { facts } from '../lib/facts.svelte.ts'
   import { session } from '../lib/review.svelte.ts'
@@ -256,10 +256,13 @@
   async function drop(on: boolean) {
     if (!fact || !form) return
     if (dirty && !(await save({ quiet: true }))) return
-    const f = fact
-    if (!(await dropCard('fact', f.id, f.front, on))) return
-    if (on) back()
-    else fact = { ...f, status: 'active' }
+    if (on) {
+      dropCard('fact', fact.id, fact.front)
+      back()
+    } else {
+      restoreCard('fact', fact.id, fact.front)
+      fact = { ...fact, status: 'active' }
+    }
   }
 
   function remove() {

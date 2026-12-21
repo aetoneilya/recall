@@ -1,6 +1,7 @@
 <script lang="ts">
   import { navigate, router, type Tab } from '../lib/router.svelte.ts'
   import { haptic } from '../lib/telegram.ts'
+  import { reducedMotion } from '../lib/throw.ts'
   import Icon from './Icon.svelte'
 
   const tabs: { tab: Tab; path: string; label: string }[] = [
@@ -11,7 +12,11 @@
   ]
 
   function go(t: (typeof tabs)[number]) {
-    if (router.route.path === t.path) return
+    // On it already: back to the top, as in any app with tabs.
+    if (router.route.path === t.path) {
+      document.querySelector('main .screen')?.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' })
+      return
+    }
     haptic.select()
     // Tabs replace history so Back never walks through tab switches.
     navigate(t.path, { replace: true })

@@ -212,8 +212,6 @@ export function createApi(opts: ApiOptions = {}) {
     createFact: async (f: NewFact) => unwrap<FactItem>(await post<Json>('/api/facts', f), 'fact'),
     updateFact: async (id: string, p: FactPatch) => unwrap<FactItem>(await request<Json>('PATCH', `/api/facts/${enc(id)}`, p), 'fact'),
     deleteFact: (id: string) => request<unknown>('DELETE', `/api/facts/${enc(id)}`),
-    // Drop: never shown again (status rejected); restore brings it back.
-    dropFact: async (id: string, on = true) => unwrap<FactItem>(await post<Json>(`/api/facts/${enc(id)}/${on ? 'drop' : 'restore'}`), 'fact'),
     suspendFact: async (id: string, on: boolean) => unwrap<FactItem>(await post<Json>(`/api/facts/${enc(id)}/${on ? 'suspend' : 'unsuspend'}`), 'fact'),
 
     words: async (q: WordQuery = {}): Promise<WordsPage> => {
@@ -232,7 +230,6 @@ export function createApi(opts: ApiOptions = {}) {
     createWord: async (w: NewWord) => unwrap<WordItem>(await post<Json>('/api/words', w), 'word'),
     updateWord: async (id: string, p: WordPatch) => unwrap<WordItem>(await request<Json>('PATCH', `/api/words/${enc(id)}`, p), 'word'),
     deleteWord: (id: string) => request<unknown>('DELETE', `/api/words/${enc(id)}`),
-    dropWord: async (id: string, on = true) => unwrap<WordItem>(await post<Json>(`/api/words/${enc(id)}/${on ? 'drop' : 'restore'}`), 'word'),
     suspendCard: (cardId: string, on: boolean) => post<unknown>(`/api/cards/${enc(cardId)}/${on ? 'suspend' : 'unsuspend'}`),
 
     dashboard: () => get<Dashboard>('/api/dashboard'),

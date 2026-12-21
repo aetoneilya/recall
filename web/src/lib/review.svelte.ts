@@ -5,7 +5,7 @@ import { api, flushNow, kv, outbox, scheduleFlush, status } from './app.svelte.t
 import { AuthError, NetworkError, normalizeItem } from './api.ts'
 import { getDecks } from './decks.ts'
 import { fsrs } from './fsrs.ts'
-import { applyRating, buildQueue, counts, dropWord, emptyQueue, grammarLimited, itemFacts, keepExercises, nextItem, patchFact, patchWord, peekNext, RECENT_MAX, remaining, shownCard, upcoming, withSchedules, type Counts, type QueueState, type Shown } from './queue.ts'
+import { applyRating, buildQueue, counts, dropWord, emptyQueue, grammarLimited, itemFacts, keepExercises, nextItem, patchFact, patchWord, peekNext, putBackItems, RECENT_MAX, remaining, shownCard, upcoming, withSchedules, type Counts, type QueueState, type Shown } from './queue.ts'
 import type { DeckSettings, DeckWithCounts, FactItem, QueueDeck, WordItem } from './types.ts'
 import { haptic } from './telegram.ts'
 import { errorText, showToast } from './toast.svelte.ts'
@@ -279,7 +279,7 @@ class ReviewSession {
       this.fetchedAt = Date.now()
       // Asked under an older filter: another round is coming.
       this.askedDay = filterAt === this.filterAt && !this.saving ? this.day : ''
-      this.items = res.items.filter((it) => itemOf(it).deckId === this.deckId)
+      this.items = res.items.filter((it) => itemOf(it).deckId === this.deckId && !((this.taken[itemOf(it).id] ?? 0) >= startedAt))
       this.byDeck = { ...this.byDeck, [this.deckId]: { items: this.items, fetchedAt: this.fetchedAt } }
       this.rebuild()
       this.error = null
@@ -473,6 +473,33 @@ class ReviewSession {
   dropWord(id: string) {
     this.replaceItems((list) => dropWord(list, id))
   }
+
+  // The same for one dropped here, with a way back: its cards return to their
+  // places, and the one that was on screen to the screen.
+  takeOut(id: string): () => void {
+    const before = { deckId: this.deckId, items: this.items, byDeck: this.byDeck, current: this.current, revealed: this.revealed }
+    this.taken[id] = Date.now()
+    this.dropWord(id)
+    return () => {
+      delete this.taken[id]
+      const was = (deckId: string) => (deckId === before.deckId ? before.items : (before.byDeck[deckId]?.items ?? []))
+      this.byDeck = Object.fromEntries(Object.entries(this.byDeck).map(([d, x]) => [d, { ...x, items: putBackItems(x.items, was(d), id) }]))
+      this.items = putBackItems(this.items, was(this.deckId), id)
+      this.queue = this.build(this.queue.buried)
+      const cur = before.current
+      if (cur && itemOf(cur).id === id && this.studied(cur)) {
+        this.queue = putFirst(this.queue, cur)
+        this.current = cur
+        this.revealed = before.revealed
+        this.shownAt = Date.now()
+        this.setClosed(false)
+        this.lock()
+      } else if (!this.current) this.pick()
+      this.persist()
+    }
+  }
+  // When each was dropped here: a queue asked for before that still has it.
+  private taken: Record<string, number> = {}
 
   private replaceItems(fix: (list: QueueItem[]) => QueueItem[]) {
     this.items = fix(this.items)

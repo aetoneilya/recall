@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countLine, deckContents, deckTotal, emptyLibraryFilter, factLine, libraryChips, libraryFacets, libraryRows, type LibraryFilter } from './library.ts'
+import { closeness, countLine, deckContents, deckTotal, elsewhere, emptyLibraryFilter, factLine, libraryChips, libraryFacets, libraryRows, type LibraryFilter } from './library.ts'
 import type { CardSummary, FactItem, WordItem } from './types.ts'
 
 const card = (p: Partial<CardSummary> = {}): CardSummary => ({
@@ -47,6 +47,52 @@ describe('the Cards list', () => {
 
   it('counts what a deck has for the chips', () => {
     expect(deckContents(words, facts, 'dk_en')).toEqual({ types: { word: 2, fact: 1, rule: 1 }, tags: [{ tag: 'phrasal', n: 2 }, { tag: 'Grammar/Prepositions', n: 1 }] })
+  })
+})
+
+describe('searching', () => {
+  it('knows the name itself from its beginning, a word in it, a part of it, and the rest', () => {
+    const at = (q: string, ...names: string[]) => closeness(names, q)
+    expect(at('frown', 'to frown', 'хмуриться')).toBe(0)
+    expect(at('To  Frown ', 'to frown')).toBe(0)
+    expect(at('хмуриться', 'to frown', 'хмуриться')).toBe(0)
+    expect(at('to be', 'to be — быть')).toBe(1)
+    expect(at('to be', 'to begin — начинать')).toBe(2)
+    expect(at('up', 'to give up')).toBe(3)
+    expect(at('lock', 'What is a dead-lock?')).toBe(3)
+    expect(at('lock', 'What is a `deadlock`?')).toBe(4)
+    expect(at('lock', 'What is the JMM?')).toBe(5)
+    expect(at('елк', 'ёлка')).toBe(2)
+    expect(at('', 'anything')).toBe(0)
+  })
+
+  const words = [
+    word('w1', 'to go', { translations: ['идти'] }),
+    word('w2', 'gown'),
+    word('w3', 'mango'),
+    word('w4', 'to forgo'),
+    word('w5', 'to go off'),
+    word('w6', 'exam', { examples: [{ text: 'How did it go?', translation: null }] }),
+    word('w7', 'goal'),
+  ]
+  const search = (q: string, f: Partial<LibraryFilter> = {}) => libraryRows(words, [], 'dk_en', { ...emptyLibraryFilter(), q, ...f }).map((r) => r.id)
+
+  it('puts the word itself first, newest first among equally close ones', () => {
+    expect(search('go')).toEqual(['w1', 'w5', 'w7', 'w2', 'w4', 'w3', 'w6'])
+    // Another order picked is that order.
+    expect(search('go', { sort: 'alpha' })).toEqual(['w6', 'w4', 'w1', 'w5', 'w7', 'w2', 'w3'])
+  })
+
+  it('finds what the other decks have, under the type picked', () => {
+    const decks = [{ id: 'dk_en', name: 'English' }, { id: 'dk_p', name: 'Programming' }, { id: 'dk_h', name: 'History' }]
+    const facts = [fact('f1', 'What is a deadlock?', { deckId: 'dk_p' }), fact('f2', 'Lock striping?', { deckId: 'dk_p' }), fact('f3', 'Old lock', { deckId: 'dk_p', status: 'rejected' })]
+    const found = (q: string, type: LibraryFilter['type'] = '') => elsewhere(words, facts, decks, 'dk_en', { q, type }).map((d) => [d.name, ...d.rows.map((r) => r.id)])
+    expect(found('lock')).toEqual([['Programming', 'f2', 'f1']])
+    expect(found('lock', 'word')).toEqual([])
+    // One letter is in everything.
+    expect(found('l')).toEqual([])
+    // This deck's own matches are in its list, not here.
+    expect(found('gown')).toEqual([])
   })
 })
 

@@ -5,12 +5,13 @@
   import FilterChips from '../components/FilterChips.svelte'
   import Icon from '../components/Icon.svelte'
   import LibraryFilterSheet from '../components/LibraryFilterSheet.svelte'
+  import SearchBox from '../components/SearchBox.svelte'
   import StateMark from '../components/StateMark.svelte'
   import { openAdd } from '../lib/add.ts'
   import { api, status } from '../lib/app.svelte.ts'
   import { hasDeckLanguages, isEnRuDeck } from '../lib/decks.ts'
   import { facts } from '../lib/facts.svelte.ts'
-  import { countLine, deckContents, deckTotal, factLine, libraryChips, libraryFacets, libraryRows, type LibrarySort } from '../lib/library.ts'
+  import { countLine, deckContents, deckTotal, elsewhere, factLine, libraryChips, libraryFacets, libraryRows, type LibrarySort, type Row } from '../lib/library.ts'
   import { renderInline } from '../lib/markdown.ts'
   import { session } from '../lib/review.svelte.ts'
   import { TYPE_NAMES } from '../lib/reviewFilter.ts'
@@ -94,9 +95,12 @@
   const typeCounts = $derived<Partial<Record<CardType, number>>>(facets?.types ?? {})
   const wordsOnly = $derived(f.type === 'word' || (presentTypes.length === 1 && presentTypes[0] === 'word'))
 
-  const SORT_NAMES = $derived<Partial<Record<LibrarySort, string>>>(
-    wordsOnly ? { recent: 'Recent', alpha: 'A–Z', freq: 'Most common', difficulty: 'Hardest' } : { recent: 'Recent', alpha: 'A–Z', difficulty: 'Hardest' },
-  )
+  const SORT_NAMES = $derived<Partial<Record<LibrarySort, string>>>({
+    recent: f.q.trim() ? 'Best match' : 'Recent',
+    alpha: 'A–Z',
+    ...(wordsOnly ? { freq: 'Most common' } : {}),
+    difficulty: 'Hardest',
+  })
   const dirs: Direction[] = ['forward', 'reverse']
   const dirName: Record<Direction, string> = { forward: 'EN→RU', reverse: 'RU→EN' }
 
@@ -116,6 +120,10 @@
     f.cefr = ''
     f.state = ''
   }
+
+  // Not while the list is narrowed: that search is about this deck.
+  const others = $derived(loaded && !chips.length ? elsewhere(words.all!, facts.all!, deckList, deckId, f) : [])
+  const FEW = 3
 
   const from = encodeURIComponent('/words')
   const openWord = (id: string) => navigate(`/word/${id}?from=${from}`)
@@ -199,6 +207,37 @@
   }
 </script>
 
+{#snippet card(r: Row)}
+  {#if r.kind === 'word'}
+    {@const w = r.item}
+    <button class="row item" onclick={() => openWord(w.id)}>
+      <span class="main">
+        <span class="line1">
+          <span class="term" lang="en">{w.term}</span>
+          {#if posLabel(w.pos)}<span class="pos">{posLabel(w.pos)}</span>{/if}
+          {#if w.status === 'rejected'}<span class="chip dropped">dropped</span>{/if}
+        </span>
+        <span class="tr" lang="ru">{w.translations.join(', ')}</span>
+      </span>
+      <span class="marks">
+        {#each dirs as d (d)}{@const s = dirState(w.cards[d])}<StateMark state={s} title="{dirName[d]}: {s ? STATE_NAMES[s] : 'no card'}" />{/each}
+      </span>
+    </button>
+  {:else}
+    {@const x = r.item}
+    <button class="row item" onclick={() => openFact(x.id)}>
+      <span class="main">
+        <!-- renderInline escapes before adding its own tags. -->
+        <span class="q">{@html renderInline(x.front)}</span>
+        {#if x.status === 'rejected' || factLine(x)}
+          <span class="line2">{#if x.status === 'rejected'}<span class="chip dropped">dropped</span>{/if}<span class="cut">{factLine(x)}</span></span>
+        {/if}
+      </span>
+      <span class="marks"><StateMark state={dirState(x.card)} /></span>
+    </button>
+  {/if}
+{/snippet}
+
 <div class="words-screen">
   <div class="screen" bind:this={wordsView.scroller} onscroll={(e) => (wordsView.scrollTop = e.currentTarget.scrollTop)}>
     <div class="screen-title">
@@ -207,10 +246,7 @@
     </div>
 
     <div class="tools">
-      <div class="searchbox">
-        <Icon name="search" size={18} />
-        <input type="search" bind:value={f.q} placeholder={hasEnRuDict ? 'Search cards or dictionary' : 'Search cards'} autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search" />
-      </div>
+      <SearchBox bind:value={f.q} placeholder={hasEnRuDict ? 'Search cards or dictionary' : 'Search cards'} />
       <button class="filter" class:on={chips.length > 0} onclick={() => (filterOpen = true)} disabled={!facets} aria-haspopup="dialog" aria-label="Filter cards{chips.length ? `, ${chips.length} on` : ''}">
         <Icon name="filter" size={18} stroke={2} />
       </button>
@@ -253,7 +289,7 @@
           {/each}
         </div>
       {/if}
-    {:else if !rows.length && !dictEntries.length}
+    {:else if !rows.length && !dictEntries.length && !others.length}
       <div class="empty">
         <Icon name={f.q ? 'search' : 'words'} size={40} stroke={1.4} />
         {#if f.q || filtered}
@@ -265,53 +301,38 @@
         <button class="btn primary" onclick={() => openAdd(deck, '/words', f.q.trim() ? { term: f.q.trim() } : {})}><Icon name="plus" size={18} /> {f.q.trim() ? `Add “${f.q.trim()}”` : 'Add a card'}</button>
       </div>
     {:else}
-      {#if rows.length}
+      {#if rows.length || others.length}
         <div class="list-head">
           <span>{countLine(rows.length, total)}</span>
-          <label class="sort">
-            <span>{SORT_NAMES[f.sort] ?? 'Recent'}</span><Icon name="chevron" size={12} stroke={2.4} />
-            <select bind:value={f.sort} aria-label="Sort">
-              {#each Object.entries(SORT_NAMES) as [k, v] (k)}<option value={k}>{v}</option>{/each}
-            </select>
-          </label>
+          {#if rows.length}
+            <label class="sort">
+              <span>{SORT_NAMES[f.sort] ?? SORT_NAMES.recent}</span><Icon name="chevron" size={12} stroke={2.4} />
+              <select bind:value={f.sort} aria-label="Sort">
+                {#each Object.entries(SORT_NAMES) as [k, v] (k)}<option value={k}>{v}</option>{/each}
+              </select>
+            </label>
+          {/if}
         </div>
+      {/if}
+      {#if rows.length}
         <div class="group">
-          {#each rows.slice(0, shown) as r (r.id)}
-            {#if r.kind === 'word'}
-              {@const w = r.item}
-              <button class="row item" onclick={() => openWord(w.id)}>
-                <span class="main">
-                  <span class="line1">
-                    <span class="term" lang="en">{w.term}</span>
-                    {#if posLabel(w.pos)}<span class="pos">{posLabel(w.pos)}</span>{/if}
-                    {#if w.status === 'rejected'}<span class="chip dropped">dropped</span>{/if}
-                  </span>
-                  <span class="tr" lang="ru">{w.translations.join(', ')}</span>
-                </span>
-                <span class="marks">
-                  {#each dirs as d (d)}{@const s = dirState(w.cards[d])}<StateMark state={s} title="{dirName[d]}: {s ? STATE_NAMES[s] : 'no card'}" />{/each}
-                </span>
-              </button>
-            {:else}
-              {@const x = r.item}
-              <button class="row item" onclick={() => openFact(x.id)}>
-                <span class="main">
-                  <!-- renderInline escapes before adding its own tags. -->
-                  <span class="q">{@html renderInline(x.front)}</span>
-                  {#if x.status === 'rejected' || factLine(x)}
-                    <span class="line2">{#if x.status === 'rejected'}<span class="chip dropped">dropped</span>{/if}<span class="cut">{factLine(x)}</span></span>
-                  {/if}
-                </span>
-                <span class="marks"><StateMark state={dirState(x.card)} /></span>
-              </button>
-            {/if}
-          {/each}
+          {#each rows.slice(0, shown) as r (r.id)}{@render card(r)}{/each}
         </div>
         {#if rows.length > shown}<div class="sentinel" use:more></div>{/if}
       {/if}
 
+      {#each others as d (d.id)}
+        <div class="section-label more-label">In {d.name}</div>
+        <div class="group">
+          {#each d.rows.length > FEW + 1 ? d.rows.slice(0, FEW) : d.rows as r (r.id)}{@render card(r)}{/each}
+          {#if d.rows.length > FEW + 1}
+            <button class="row all" onclick={() => session.selectDeck(d.id)}>All {d.rows.length} in {d.name}</button>
+          {/if}
+        </div>
+      {/each}
+
       {#if dictEntries.length}
-        <div class="section-label dict-label">{rows.length ? 'Dictionary' : `Not in ${deck?.name ?? 'your deck'} yet · Dictionary`}</div>
+        <div class="section-label more-label">{rows.length ? 'Dictionary' : `Not in ${deck?.name ?? 'your deck'} yet · Dictionary`}</div>
         <div class="group">
           {#each dictEntries as entry (entry.draft.term + ':' + entry.draft.pos)}
             {@const d = entry.draft}
@@ -360,7 +381,7 @@
     padding: 4px 0 8px;
     background: var(--bg);
   }
-  .tools .searchbox {
+  .tools :global(.searchbox) {
     flex: 1;
     min-width: 0;
   }
@@ -584,8 +605,13 @@
   .handbook .sub {
     font-weight: 400;
   }
-  .dict-label {
+  /* What else the search found, under the list. */
+  .more-label {
     margin-top: 16px;
+  }
+  .all {
+    color: var(--accent);
+    font-weight: 500;
   }
   .dict-open {
     flex: 1;

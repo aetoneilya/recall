@@ -49,6 +49,13 @@
   void getDecks(true)
     .then((ds) => (decks = ds))
     .catch(() => {})
+  // What the deck has left today, as the review's own switcher counts it (under
+  // its filter): the row leads there.
+  const left = (d: DeckWithCounts) => session.choices.find((c) => c.id === d.id)?.left ?? d.counts.due + d.counts.new
+  function review(id: string) {
+    session.selectDeck(id)
+    navigate('/', { replace: true })
+  }
 
   const fmt = (n: number) => Math.round(n).toLocaleString('en-US')
   const pct = (r: number | null) => (r === null ? '–' : `${Math.round(r * 100)}%`)
@@ -160,11 +167,12 @@
         {#each decks as d (d.id)}
           {@const c = d.counts}
           {@const shown = c.total - c.dropped}
-          <div class="row deck">
+          <button class="row deck" onclick={() => review(d.id)}>
             <span>{d.name}<span class="sub">{fmt(c.known)} of {fmt(shown)} {shown === 1 ? 'card' : 'cards'} known</span></span>
-            <span class="today"><b>{fmt(c.due + c.new)}</b> today</span>
+            <span class="today"><b>{fmt(left(d))}</b> today</span>
+            <Icon name="chevron" size={16} />
             <span class="bar" aria-hidden="true"><i style="width: {shown ? (c.known / shown) * 100 : 0}%"></i></span>
-          </div>
+          </button>
         {/each}
       </div>
     {/if}
@@ -488,7 +496,7 @@
   }
   .deck {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 8px 12px;
     padding-bottom: 14px;
   }

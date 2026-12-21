@@ -169,10 +169,10 @@
             {/if}
           </div>
           <div class="stack" role="img" aria-label="{x.name}: {c.new} new, {c.learning} learning, {c.known} known, {c.fading} fading">
-            {#if c.new}<span class="seg s-new" style="flex: {c.new / total}"></span>{/if}
-            {#if c.learning}<span class="seg s-learn" style="flex: {c.learning / total}"></span>{/if}
-            {#if c.known}<span class="seg s-known" style="flex: {c.known / total}"></span>{/if}
-            {#if c.fading}<span class="seg s-fading" style="flex: {c.fading / total}"></span>{/if}
+            {#if c.new}<span class="part s-new" style="flex: {c.new / total}"></span>{/if}
+            {#if c.learning}<span class="part s-learn" style="flex: {c.learning / total}"></span>{/if}
+            {#if c.known}<span class="part s-known" style="flex: {c.known / total}"></span>{/if}
+            {#if c.fading}<span class="part s-fading" style="flex: {c.fading / total}"></span>{/if}
           </div>
           <div class="nums">
             <span><i class="s-new"></i>{c.new} new</span>
@@ -469,7 +469,7 @@
     overflow: hidden;
     background: var(--surface-2);
   }
-  .seg {
+  .part {
     min-width: 3px;
   }
   .s-new {

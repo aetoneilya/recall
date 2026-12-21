@@ -189,6 +189,11 @@
     void patchDeck(d, { [dir]: on })
   }
 
+  const THEMES: { label: string; value: ThemeChoice }[] = [
+    { label: 'Auto', value: 'auto' },
+    { label: 'Light', value: 'light' },
+    { label: 'Dark', value: 'dark' },
+  ]
   const GATES: { label: string; value: number | null }[] = [
     { label: 'Off', value: null },
     { label: '3 d', value: 3 },
@@ -538,7 +543,7 @@
         {#if d.forwardEnabled && d.reverseEnabled}
           <div class="row col">
             <span>Introduce {n} → {t} after {t} → {n} is stable for <span class="sub">New words start with recognition only; recall joins once it holds</span></span>
-            <div class="seg five" role="radiogroup" aria-label="Introduce {n} → {t} after">
+            <div class="seg" role="radiogroup" aria-label="Introduce {n} → {t} after">
               {#each GATES as g (g.label)}
                 <button role="radio" aria-checked={d.reverseAfterDays === g.value} class:on={d.reverseAfterDays === g.value} onclick={() => patchDeck(d, { reverseAfterDays: g.value })}>{g.label}</button>
               {/each}
@@ -757,8 +762,8 @@
   <div class="section-label">Appearance</div>
   {#if !status.telegram}
     <div class="seg" role="radiogroup" aria-label="Theme">
-      {#each ['auto', 'light', 'dark'] as const as t (t)}
-        <button role="radio" aria-checked={theme === t} class:on={theme === t} onclick={() => setTheme(t)}>{t}</button>
+      {#each THEMES as t (t.value)}
+        <button role="radio" aria-checked={theme === t.value} class:on={theme === t.value} onclick={() => setTheme(t.value)}>{t.label}</button>
       {/each}
     </div>
     <div class="styles" role="radiogroup" aria-label="Palette">
@@ -1246,37 +1251,6 @@
     align-items: stretch;
     gap: 10px;
   }
-  .seg.five {
-    grid-template-columns: repeat(5, 1fr);
-  }
-  .seg.five button {
-    text-transform: none;
-    font-variant-numeric: tabular-nums;
-  }
-  .seg {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-m);
-    padding: 3px;
-  }
-  .seg button {
-    height: 40px;
-    border-radius: calc(var(--radius-m) - 3px);
-    font-size: 15px;
-    text-transform: capitalize;
-    color: var(--muted);
-    transition:
-      background-color var(--t-fast) ease,
-      color var(--t-fast) ease;
-  }
-  .seg button.on {
-    background: var(--surface);
-    color: var(--text);
-    font-weight: 600;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 2px 8px -2px rgba(0, 0, 0, 0.1);
-  }
   .sub-label {
     margin: 14px 2px 6px;
     font-size: 13px;
@@ -1286,9 +1260,6 @@
   .sub-label.first {
     margin-top: 0;
   }
-  .seg.fonts {
-    grid-template-columns: repeat(4, 1fr);
-  }
   .seg.fonts button {
     height: 52px;
     display: flex;
@@ -1297,7 +1268,6 @@
     justify-content: center;
     gap: 2px;
     font-size: 12px;
-    text-transform: none;
   }
   .seg.fonts .specimen {
     font-size: 18px;

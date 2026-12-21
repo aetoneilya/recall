@@ -124,9 +124,16 @@
   }
   main {
     flex: 1;
+    min-width: 0;
     min-height: 0;
     position: relative;
     overflow: hidden;
+  }
+  /* A laptop or a tablet on its side: the tabs stand on the left (TabBar). */
+  @media (min-width: 900px) {
+    .shell {
+      flex-direction: row-reverse;
+    }
   }
   .view {
     position: absolute;

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { answerDiff, correctedParts, exerciseRating, isTapType, NOTHING, spotTokens, type ExerciseAttempt, type ExerciseCheck, type FactQueueItem, type WriteGrade } from '@recall/core'
   import CardActions from './CardActions.svelte'
+  import CardFrame from './CardFrame.svelte'
   import CardTags from './CardTags.svelte'
   import Icon from './Icon.svelte'
   import Markdown from './Markdown.svelte'
@@ -72,222 +73,186 @@
   })
 </script>
 
-<article class="card" class:revealed>
-  <!-- While answering, one line: the title and a tag cut short, the steps
-       at the end; the summary has room for both tags. -->
-  <div class="context" class:one={!revealed}>
+<CardFrame {revealed} lead={0.1}>
+  {#snippet context()}
     <span class="deck">{item.fact.front}</span>
-    <CardTags tags={item.fact.tags} max={revealed ? 2 : 1} />
+    <CardTags tags={item.fact.tags} />
     {#if !revealed}
-      <span class="steps" aria-label="Item {index + 1} of {items.length}">
+      <span class="steps" role="img" aria-label="Item {index + 1} of {items.length}">
         {#each items as _, i (i)}<i class:done={i < index || (i === index && answered)} class:now={i === index} class:bad={results[i] && !results[i]!.correct && !results[i]!.bad}></i>{/each}
-        <b>{index + 1}/{items.length}</b>
       </span>
     {/if}
-  </div>
-  {#if onedit && (revealed || answered)}
-    <CardActions {onedit} {ondrop} {onread} label="Open the rule" />
-  {/if}
-  <div class="body">
-    {#if !revealed && ex && isTap}
-      <p class="instruction">{ex.type === 'spot' && foundIt && !tap.done ? 'Now pick the right form' : INSTRUCTION[ex.type]}</p>
-      {#if ex.type === 'choose'}
-        <p class="prompt" lang="en">
-          {#each parts as part, i (i)}{#if i > 0}<span class="gap" class:filled={tap.done} aria-label="gap">{tap.done ? (ex.answer === NOTHING ? '—' : ex.answer) : '…'}</span>{/if}{part}{/each}
-        </p>
-      {:else}
-        <p class="prompt tokens" lang="en">
-          {#each tokens as t, i (i)}
-            <button
-              class="tok"
-              class:hit={tap.token === i && t.wrong}
-              class:miss={tap.token === i && !t.wrong}
-              class:show={tap.done && t.wrong && !(tap.token !== null && tokens[tap.token]?.wrong)}
-              disabled={tap.token !== null}
-              onclick={(e) => {
-                e.stopPropagation()
-                ontoken?.(i)
-              }}>{t.text}</button
-            >{' '}
-          {/each}
-        </p>
-      {/if}
-      {#if showOptions}
-        <div class="options" role="group" aria-label="Options">
-          {#each ex.options ?? [] as o, k (o)}
-            <button
-              class="opt"
-              class:right={tap.done && o === ex.answer}
-              class:wrong={tap.done && tap.pick === o && o !== ex.answer}
-              class:dim={tap.done && o !== ex.answer && tap.pick !== o}
-              disabled={tap.done}
-              onclick={(e) => {
-                e.stopPropagation()
-                onchoose?.(o)
-              }}
-            >
-              <span class="key" aria-hidden="true">{k + 1}</span><span class="otext">{optionLabel(o)}</span>
-              {#if tap.done && o === ex.answer}
-                <svg class="tick" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-              {/if}
-            </button>
-          {/each}
-        </div>
-      {/if}
-      {#if tap.done && !tapRight}
-        <div class="verdict strip" data-ok={tapRight}>
-          <span class="pill">{tapRight ? 'Correct' : ex.type === 'spot' && !foundIt ? 'The mistake was elsewhere' : 'Not quite'}</span>
-          {#if fixed}
-            <p class="fixed" lang="en">{#each fixed as p, i (i)}{#if p.changed}{#if p.text}<mark class="fix">{p.text}</mark>{:else}{' '}<mark class="gone">{ex.wrong}</mark>{/if}{:else}{p.text}{/if}{/each}</p>
-          {/if}
-          {#if ex.explain}<p class="explain" lang="ru">{ex.explain}</p>{/if}
-          {#if onbad}
-            <button class="badlink" onclick={(e) => { e.stopPropagation(); onbad() }} onmousedown={(e) => e.preventDefault()} disabled={current?.bad}>
-              {current?.bad ? 'Taken out of the pool' : 'Bad item'}
-            </button>
-          {/if}
-        </div>
-      {/if}
-    {:else if !revealed && ex && ex.type === 'write'}
-      <p class="instruction">{INSTRUCTION.write}</p>
-      <p class="prompt task" lang="ru">{ex.prompt}</p>
-      {#if check}
-        <div class="verdict strip" data-ok={check.correct}>
-          <span class="pill">{current?.overridden ? 'Counted as right' : check.correct ? 'Correct' : !given.trim() ? "Didn't know" : writeGrade?.score === 1 ? 'Almost' : 'Not quite'}</span>
-          {#if given.trim() && writeGrade && !check.correct}
-            <div class="diff" aria-label="Your sentence and the corrected one">
-              {#each [answerDiff(given, writeGrade.corrected)] as d (d)}
-                <p class="yours"><span class="lbl">You</span><span class="txt" lang="en">{#each d.input as p, i (i)}{#if p.same}{p.text}{:else}<mark class="bad">{p.text}</mark>{/if}{/each}</span></p>
-                <p><span class="lbl">Better</span><span class="txt" lang="en">{#each d.expected as p, i (i)}{#if p.same}{p.text}{:else}<mark class="fix">{p.text}</mark>{/if}{/each}</span></p>
-              {/each}
-            </div>
-          {/if}
-          {#if writeGrade?.explain}<p class="explain" lang="ru">{writeGrade.explain}</p>{/if}
-          {#if onbad}
-            <button class="badlink" onclick={(e) => { e.stopPropagation(); onbad() }} onmousedown={(e) => e.preventDefault()} disabled={current?.bad}>
-              {current?.bad ? 'Taken out of the pool' : 'Bad item'}
-            </button>
-          {/if}
-        </div>
-      {/if}
-    {:else if !revealed && ex}
-      <p class="instruction">{INSTRUCTION[ex.type]}</p>
+  {/snippet}
+  {#snippet corner()}
+    {#if onedit && (revealed || answered)}<CardActions {onedit} {ondrop} {onread} label="Open the rule" />{/if}
+  {/snippet}
+
+  {#if !revealed && ex && isTap}
+    <p class="instruction">{ex.type === 'spot' && foundIt && !tap.done ? 'Now pick the right form' : INSTRUCTION[ex.type]}</p>
+    {#if ex.type === 'choose'}
       <p class="prompt" lang="en">
-        {#each parts as part, i (i)}{#if i > 0}<span class="gap" class:filled={!!check} aria-label="gap">{check ? (check.correct ? given.trim() || check.expected : check.expected) : '…'}</span>{/if}{part}{/each}
+        {#each parts as part, i (i)}{#if i > 0}<span class="gap" class:filled={tap.done} aria-label="gap">{tap.done ? (ex.answer === NOTHING ? '—' : ex.answer) : '…'}</span>{/if}{part}{/each}
       </p>
-      {#if check}
-        <div class="verdict reveal-in" data-ok={check.correct}>
-          <span class="pill">{current?.overridden ? 'Counted as right' : check.correct ? 'Correct' : given.trim() ? 'Not quite' : "Didn't know"}</span>
-          {#if !check.correct}
-            <div class="diff" aria-label="Your answer compared with the expected one">
-              {#if diff}
-                <p class="yours"><span class="lbl">You</span><span class="txt">{#each diff.input as p, i (i)}{#if p.same}{p.text}{:else}<mark class="bad">{p.text}</mark>{/if}{/each}</span></p>
-                <p><span class="lbl">Answer</span><span class="txt">{#each diff.expected as p, i (i)}{#if p.same}{p.text}{:else}<mark class="fix">{p.text}</mark>{/if}{/each}</span></p>
-              {:else if ex.type === 'fix'}
-                <p><span class="lbl">Answer</span><span class="txt">{check.expected}</span></p>
-              {/if}
-            </div>
-          {/if}
-          {#if ex.explain}<p class="explain" lang="ru">{ex.explain}</p>{/if}
-          {#if onbad}
-            <button class="badlink" onclick={(e) => { e.stopPropagation(); onbad() }} onmousedown={(e) => e.preventDefault()} disabled={current?.bad}>
-              {current?.bad ? 'Taken out of the pool' : 'Bad item'}
-            </button>
-          {/if}
-        </div>
-      {/if}
-    {:else if revealed}
-      <div class="summary reveal-in">
-        <p class="score"><b>{right}</b> of {graded || results.length} right{#if results.length}<span class="faint">&nbsp;· {rating === 3 ? 'Good' : rating === 2 ? 'Hard' : 'Again'}</span>{/if}</p>
-        <ul class="results">
-          {#each results as r, i (i)}
-            {@const it = items.find((x) => x.id === r.id)}
-            <li class:ok={r.correct && !r.bad} class:no={!r.correct && !r.bad} class:skip={r.bad}>
-              <span class="mark" aria-hidden="true">{r.bad ? '–' : r.correct ? '✓' : '✗'}</span>
-              <span class="what" lang="en">
-                {#if it?.type === 'spot' && it.wrong}
-                  {#each correctedParts(it.prompt, it.wrong, it.answer) as p, k (k)}{#if p.changed}<span class="ans">{p.text || '—'}</span>{:else}{p.text}{/if}{/each}
-                {:else if it?.type === 'choose'}
-                  {#each it.prompt.split(/_{3,}/) as part, k (k)}{#if k > 0}<span class="ans">{it.answer}</span>{/if}{part}{/each}
-                {:else if it?.type === 'write'}
-                  {r.given || it.prompt}
-                {:else}
-                  {it?.prompt ?? ''}{#if !r.correct && !r.bad && it}<span class="ans"> → {it.answer}</span>{/if}
-                {/if}
-              </span>
-            </li>
-          {/each}
-        </ul>
-        <button class="rule-toggle" onclick={(e) => { e.stopPropagation(); showRule = !showRule }} aria-expanded={showRule}>
-          <Icon name="chevron" size={14} stroke={2} /> {showRule ? 'Hide the rule' : 'Show the rule'}
-        </button>
-        {#if showRule}<div class="rule"><Markdown source={item.fact.back} /></div>{/if}
+    {:else}
+      <p class="prompt tokens" lang="en">
+        {#each tokens as t, i (i)}
+          <button
+            class="tok"
+            class:hit={tap.token === i && t.wrong}
+            class:miss={tap.token === i && !t.wrong}
+            class:show={tap.done && t.wrong && !(tap.token !== null && tokens[tap.token]?.wrong)}
+            disabled={tap.token !== null}
+            onclick={(e) => {
+              e.stopPropagation()
+              ontoken?.(i)
+            }}>{t.text}</button
+          >{' '}
+        {/each}
+      </p>
+    {/if}
+    {#if showOptions}
+      <div class="options" role="group" aria-label="Options">
+        {#each ex.options ?? [] as o, k (o)}
+          <button
+            class="opt"
+            class:right={tap.done && o === ex.answer}
+            class:wrong={tap.done && tap.pick === o && o !== ex.answer}
+            class:dim={tap.done && o !== ex.answer && tap.pick !== o}
+            disabled={tap.done}
+            onclick={(e) => {
+              e.stopPropagation()
+              onchoose?.(o)
+            }}
+          >
+            <span class="key" aria-hidden="true">{k + 1}</span><span class="otext">{optionLabel(o)}</span>
+            {#if tap.done && o === ex.answer}
+              <svg class="tick" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            {/if}
+          </button>
+        {/each}
       </div>
     {/if}
-  </div>
-</article>
+    {#if tap.done && !tapRight}
+      <div class="verdict strip" data-ok={tapRight}>
+        <span class="pill">{tapRight ? 'Correct' : ex.type === 'spot' && !foundIt ? 'The mistake was elsewhere' : 'Not quite'}</span>
+        {#if fixed}
+          <p class="fixed" lang="en">{#each fixed as p, i (i)}{#if p.changed}{#if p.text}<mark class="fix">{p.text}</mark>{:else}{' '}<mark class="gone">{ex.wrong}</mark>{/if}{:else}{p.text}{/if}{/each}</p>
+        {/if}
+        {#if ex.explain}<p class="explain" lang="ru">{ex.explain}</p>{/if}
+        {#if onbad}
+          <button class="badlink" onclick={(e) => { e.stopPropagation(); onbad() }} onmousedown={(e) => e.preventDefault()} disabled={current?.bad}>
+            {current?.bad ? 'Taken out of the pool' : 'Bad item'}
+          </button>
+        {/if}
+      </div>
+    {/if}
+  {:else if !revealed && ex && ex.type === 'write'}
+    <p class="instruction">{INSTRUCTION.write}</p>
+    <p class="prompt task" lang="ru">{ex.prompt}</p>
+    {#if check}
+      <div class="verdict strip" data-ok={check.correct}>
+        <span class="pill">{current?.overridden ? 'Counted as right' : check.correct ? 'Correct' : !given.trim() ? "Didn't know" : writeGrade?.score === 1 ? 'Almost' : 'Not quite'}</span>
+        {#if given.trim() && writeGrade && !check.correct}
+          <div class="diff" aria-label="Your sentence and the corrected one">
+            {#each [answerDiff(given, writeGrade.corrected)] as d (d)}
+              <p class="yours"><span class="lbl">You</span><span class="txt" lang="en">{#each d.input as p, i (i)}{#if p.same}{p.text}{:else}<mark class="bad">{p.text}</mark>{/if}{/each}</span></p>
+              <p><span class="lbl">Better</span><span class="txt" lang="en">{#each d.expected as p, i (i)}{#if p.same}{p.text}{:else}<mark class="fix">{p.text}</mark>{/if}{/each}</span></p>
+            {/each}
+          </div>
+        {/if}
+        {#if writeGrade?.explain}<p class="explain" lang="ru">{writeGrade.explain}</p>{/if}
+        {#if onbad}
+          <button class="badlink" onclick={(e) => { e.stopPropagation(); onbad() }} onmousedown={(e) => e.preventDefault()} disabled={current?.bad}>
+            {current?.bad ? 'Taken out of the pool' : 'Bad item'}
+          </button>
+        {/if}
+      </div>
+    {/if}
+  {:else if !revealed && ex}
+    <p class="instruction">{INSTRUCTION[ex.type]}</p>
+    <p class="prompt" lang="en">
+      {#each parts as part, i (i)}{#if i > 0}<span class="gap" class:filled={!!check} aria-label="gap">{check ? (check.correct ? given.trim() || check.expected : check.expected) : '…'}</span>{/if}{part}{/each}
+    </p>
+    {#if check}
+      <div class="verdict reveal-in" data-ok={check.correct}>
+        <span class="pill">{current?.overridden ? 'Counted as right' : check.correct ? 'Correct' : given.trim() ? 'Not quite' : "Didn't know"}</span>
+        {#if !check.correct}
+          <div class="diff" aria-label="Your answer compared with the expected one">
+            {#if diff}
+              <p class="yours"><span class="lbl">You</span><span class="txt">{#each diff.input as p, i (i)}{#if p.same}{p.text}{:else}<mark class="bad">{p.text}</mark>{/if}{/each}</span></p>
+              <p><span class="lbl">Answer</span><span class="txt">{#each diff.expected as p, i (i)}{#if p.same}{p.text}{:else}<mark class="fix">{p.text}</mark>{/if}{/each}</span></p>
+            {:else if ex.type === 'fix'}
+              <p><span class="lbl">Answer</span><span class="txt">{check.expected}</span></p>
+            {/if}
+          </div>
+        {/if}
+        {#if ex.explain}<p class="explain" lang="ru">{ex.explain}</p>{/if}
+        {#if onbad}
+          <button class="badlink" onclick={(e) => { e.stopPropagation(); onbad() }} onmousedown={(e) => e.preventDefault()} disabled={current?.bad}>
+            {current?.bad ? 'Taken out of the pool' : 'Bad item'}
+          </button>
+        {/if}
+      </div>
+    {/if}
+  {:else if revealed}
+    <div class="summary reveal-in">
+      <p class="score">{right} of {graded || results.length} right{#if results.length}<span class="faint">&nbsp;· {rating === 3 ? 'Good' : rating === 2 ? 'Hard' : 'Again'}</span>{/if}</p>
+      <ul class="results">
+        {#each results as r, i (i)}
+          {@const it = items.find((x) => x.id === r.id)}
+          <li class:ok={r.correct && !r.bad} class:no={!r.correct && !r.bad} class:skip={r.bad}>
+            <span class="mark" aria-hidden="true"><Icon name={r.bad ? 'minus' : r.correct ? 'check' : 'x'} size={16} stroke={2.6} /></span>
+            <span class="what" lang="en">
+              {#if it?.type === 'spot' && it.wrong}
+                {#each correctedParts(it.prompt, it.wrong, it.answer) as p, k (k)}{#if p.changed}<span class="ans">{p.text || '—'}</span>{:else}{p.text}{/if}{/each}
+              {:else if it?.type === 'choose'}
+                {#each it.prompt.split(/_{3,}/) as part, k (k)}{#if k > 0}<span class="ans">{it.answer}</span>{/if}{part}{/each}
+              {:else if it?.type === 'write'}
+                {r.given || it.prompt}
+              {:else}
+                {it?.prompt ?? ''}{#if !r.correct && !r.bad && it}<span class="ans"> → {it.answer}</span>{/if}
+              {/if}
+            </span>
+          </li>
+        {/each}
+      </ul>
+      <button class="rule-toggle" onclick={(e) => { e.stopPropagation(); showRule = !showRule }} aria-expanded={showRule}>
+        <Icon name="chevron" size={14} stroke={2} /> {showRule ? 'Hide the rule' : 'Show the rule'}
+      </button>
+      <!-- With its title in full: the context line above may have cut it. -->
+      {#if showRule}<div class="rule"><h3>{item.fact.front}</h3><Markdown source={item.fact.back} /></div>{/if}
+    </div>
+  {/if}
+</CardFrame>
 
 <style>
-  .card {
-    position: relative;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-    overflow: hidden;
-  }
-  .context {
-    flex: none;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 7px;
-    padding: 13px 92px 12px var(--ctx-left, 18px);
-    border-bottom: 1px solid var(--ctx-border, transparent);
-    background: var(--ctx-bg, transparent);
-    font-size: 13px;
-    line-height: 18px;
-    color: var(--muted);
-  }
   .deck {
-    font-weight: 600;
-    color: var(--text);
-    letter-spacing: -0.005em;
-  }
-  .context.one {
-    flex-wrap: nowrap;
-  }
-  .context.one .deck {
     flex: 0 1 auto;
     min-width: 3em;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
+    font-weight: 600;
+    color: var(--text);
   }
   /* The tag gives way before the title does. */
-  .context.one :global(.tag) {
-    flex: 0 3 auto;
-    min-width: 0;
+  .deck ~ :global(.tag) {
+    flex-shrink: 3;
   }
-  .context.one .steps {
-    flex: none;
-  }
+  /* One segment per item, across the card under the context line. */
   .steps {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    margin-left: auto;
-    font: 600 11.5px/1 var(--mono);
-    font-variant-numeric: tabular-nums;
+    position: absolute;
+    top: 47px;
+    left: 18px;
+    right: 18px;
+    display: flex;
+    gap: 4px;
   }
   .steps i {
-    width: 10px;
-    height: 4px;
+    flex: 1;
+    height: 3px;
     border-radius: 2px;
     background: var(--surface-2);
+    transition: background-color var(--t-fast) ease;
   }
   .steps i.now {
     background: var(--accent);
@@ -298,35 +263,15 @@
   .steps i.done.bad {
     background: var(--again);
   }
-  .steps b {
-    margin-left: 4px;
-    font-weight: 600;
-  }
-  .body {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
-    display: flex;
-    flex-direction: column;
-    padding: 14px 22px 44px;
-  }
-  /* The space above the item never gives way: a verdict growing below it
-     scrolls instead of lifting the sentence (the No-Jump rule). */
-  .body::before {
-    content: '';
-    flex: 0 0 12%;
-  }
   p {
     margin: 0;
   }
   .instruction {
-    font: 600 11.5px/1.3 var(--mono);
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    margin-bottom: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.35;
     color: var(--muted);
-    margin-bottom: 10px;
   }
   .prompt {
     font-family: var(--font-display);
@@ -478,7 +423,6 @@
       opacity: 0.35;
     }
   }
-  /* One row of equal targets (two rows of two for four). */
   /* Full-width rows inside the card, one thumb's reach each. */
   .options {
     display: flex;
@@ -633,11 +577,9 @@
     text-decoration: none;
   }
   .score {
-    font-size: 19px;
+    font-size: 20px;
     font-weight: 600;
-  }
-  .score b {
-    font-size: 23px;
+    letter-spacing: -0.012em;
   }
   .faint {
     color: var(--faint);
@@ -659,8 +601,9 @@
   }
   .mark {
     flex: none;
-    width: 1.2em;
-    font-weight: 700;
+    margin-top: 2px;
+    display: flex;
+    height: 16px;
   }
   li.ok .mark {
     color: var(--good);
@@ -694,9 +637,17 @@
     transform: rotate(90deg);
   }
   .rule {
-    margin-top: 6px;
+    margin-top: 8px;
     font-size: 16px;
     line-height: 1.5;
+  }
+  .rule h3 {
+    margin: 0 0 8px;
+    font-size: 17px;
+    font-weight: 650;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
   }
   .reveal-in {
     animation: rise-sm var(--t-fast) var(--ease-out) both;

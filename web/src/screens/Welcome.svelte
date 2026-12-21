@@ -157,7 +157,7 @@
     height: 100%;
     display: flex;
     flex-direction: column;
-    padding: var(--sat) calc(16px + var(--sar)) calc(var(--sab) + 16px) calc(16px + var(--sal));
+    padding: var(--sat) var(--side-r) calc(var(--sab) + 16px) var(--side-l);
   }
   .top {
     flex: none;
@@ -295,29 +295,11 @@
     stroke-linejoin: round;
   }
   .seg {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
     margin-top: 20px;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-m);
-    padding: 3px;
   }
   .seg button {
-    height: 42px;
-    border-radius: calc(var(--radius-m) - 3px);
+    min-height: 44px;
     font-size: 17px;
-    font-variant-numeric: tabular-nums;
-    color: var(--muted);
-    transition:
-      background-color var(--t-fast) ease,
-      color var(--t-fast) ease;
-  }
-  .seg button.on {
-    background: var(--surface);
-    color: var(--text);
-    font-weight: 600;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 2px 8px -2px rgba(0, 0, 0, 0.1);
   }
   .caption {
     margin: 12px 4px 0;

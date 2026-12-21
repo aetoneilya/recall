@@ -613,27 +613,23 @@
     justify-content: space-between;
     gap: 8px;
   }
+  /* The small segmented control beside a label: 30px to look at, 44px to hit. */
   .seg {
-    display: inline-grid;
-    grid-template-columns: 1fr 1fr;
     padding: 2px;
     border-radius: var(--radius-s);
-    border: 1px solid var(--border);
-    background: var(--surface-2);
   }
   .seg button {
-    height: 28px;
+    position: relative;
+    min-height: 30px;
     padding: 0 12px;
     border-radius: calc(var(--radius-s) - 2px);
     font-size: 13px;
     font-weight: 500;
-    color: var(--muted);
   }
-  .seg button.on {
-    background: var(--surface);
-    color: var(--text);
-    font-weight: 600;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  .seg button::after {
+    content: '';
+    position: absolute;
+    inset: -7px 0;
   }
   textarea {
     resize: none;
@@ -859,7 +855,7 @@
   }
   .bar {
     flex: none;
-    padding: 10px calc(16px + var(--sar)) 10px calc(16px + var(--sal));
+    padding: 10px var(--side-r) 10px var(--side-l);
     background: var(--bg);
     border-top: 1px solid var(--border);
   }

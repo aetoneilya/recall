@@ -776,7 +776,7 @@
   }
   .bar {
     flex: none;
-    padding: 10px calc(16px + var(--sar)) 10px calc(16px + var(--sal));
+    padding: 10px var(--side-r) 10px var(--side-l);
     background: var(--bg);
     border-top: 1px solid var(--border);
   }

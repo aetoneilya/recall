@@ -831,7 +831,7 @@
     height: 100%;
     display: flex;
     flex-direction: column;
-    padding: var(--sat) calc(12px + var(--sar)) 0 calc(12px + var(--sal));
+    padding: var(--sat) var(--side-card-r) 0 var(--side-card-l);
     -webkit-user-select: none;
     user-select: none;
   }
@@ -1075,6 +1075,9 @@
   /* The next card, readable under the top one; only its transform changes
      while the top card is dragged. */
   .next-card {
+    /* Where its text will be once it is on top: after a rating there is an
+       undo in the corner. */
+    --ctx-left: 46px;
     position: absolute;
     inset: 0;
     border-radius: var(--radius);
@@ -1296,7 +1299,9 @@
     background: var(--surface);
     border: 1px solid var(--border);
     color: var(--muted);
-    font: 500 11.5px/1.2 var(--mono);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.2;
     white-space: nowrap;
     pointer-events: none;
     animation: fade-in var(--t-base) ease 400ms both;
@@ -1332,7 +1337,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 66px;
+    /* As tall as the rating bar, so the card keeps its height on reveal. */
+    height: 64px;
   }
   .type-row.gone {
     position: absolute;
@@ -1413,30 +1419,10 @@
   .soft:active {
     transform: scale(0.97);
   }
-  .undo.small {
-    width: 46px;
-  }
   .pre {
     display: flex;
     gap: 8px;
-  }
-  .undo {
-    width: 64px;
-    height: 64px;
-    border-radius: var(--radius-btn);
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--muted);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    transition:
-      transform var(--t-press) var(--ease-out),
-      opacity var(--t-fast) ease;
-  }
-  .undo:disabled {
-    opacity: 0.35;
+    min-height: 64px;
   }
   .show {
     flex: 1;
@@ -1468,14 +1454,13 @@
       display: inline-block;
     }
   }
-  .show:active,
-  .undo:active:not(:disabled) {
+  .show:active {
     transform: scale(0.97);
   }
   /* Small on the card's top-left, opposite ⋯ and ✎; a 44px target. */
   .card-undo {
     position: absolute;
-    top: 3px;
+    top: 2px;
     left: 3px;
     z-index: 2;
     width: 44px;

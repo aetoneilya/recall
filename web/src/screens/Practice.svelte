@@ -154,7 +154,7 @@
 <div class="practice">
   <div class="top">
     <Header {title} />
-    <p class="marker"><Icon name="refresh" size={14} stroke={2} /> Practice — doesn't change the schedule</p>
+    <p class="marker"><Icon name="refresh" size={14} stroke={2} /> Doesn't change the schedule</p>
   </div>
 
   <div class="stage">
@@ -212,7 +212,7 @@
     height: 100%;
     display: flex;
     flex-direction: column;
-    padding: calc(var(--sat) + 8px) calc(12px + var(--sar)) 0 calc(12px + var(--sal));
+    padding: calc(var(--sat) + 8px) var(--side-card-r) 0 var(--side-card-l);
   }
   .top {
     flex: none;
@@ -221,10 +221,9 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    margin: -6px 4px 10px;
+    margin: -4px 4px 10px;
     font-size: 13px;
-    font-weight: 500;
-    color: var(--accent);
+    color: var(--muted);
   }
   .stage {
     flex: 1;
@@ -328,8 +327,10 @@
     transform: scale(0.95);
   }
   .rate small {
-    font: 500 11.5px/1.2 var(--mono);
-    opacity: 0.85;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: 0;
   }
   .rate.again {
     --c: var(--again);
@@ -345,7 +346,8 @@
   .left {
     margin: 8px 0 0;
     text-align: center;
-    font: 500 12px/1.2 var(--mono);
+    font-size: 13px;
+    line-height: 1.2;
     color: var(--faint);
     font-variant-numeric: tabular-nums;
   }

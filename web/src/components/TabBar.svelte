@@ -37,10 +37,6 @@
     border-top: 1px solid var(--border);
     padding: 0 var(--sar) var(--sab) var(--sal);
   }
-  /* The keyboard is up: what's being typed and its buttons get the room. */
-  :global(:root[data-keyboard]) .tabs {
-    display: none;
-  }
   button {
     position: relative;
     flex: 1;
@@ -65,11 +61,34 @@
     transform: scale(0.88);
   }
   .label {
-    font-size: 10.5px;
+    font-size: 11px;
     font-weight: 500;
-    letter-spacing: 0.01em;
+    letter-spacing: 0.005em;
   }
   button.active .label {
     font-weight: 600;
+  }
+  /* The keyboard is up: what's being typed and its buttons get the room. */
+  @media (max-width: 899px) {
+    :global(:root[data-keyboard]) .tabs {
+      display: none;
+    }
+  }
+  /* Wide enough for a rail: the height goes to the card, the tabs stand
+     beside it. */
+  @media (min-width: 900px) {
+    .tabs {
+      flex-direction: column;
+      gap: 6px;
+      width: calc(88px + var(--sal));
+      padding: calc(var(--sat) + 12px) 0 0 var(--sal);
+      border-top: 0;
+      border-right: 1px solid var(--border);
+    }
+    button {
+      flex: none;
+      height: 60px;
+      gap: 4px;
+    }
   }
 </style>

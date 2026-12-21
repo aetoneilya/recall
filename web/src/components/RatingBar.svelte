@@ -1,6 +1,7 @@
 <script lang="ts">
   import { formatInterval, preview, type CardState, type Rating } from '@recall/core'
   import { fsrs } from '../lib/fsrs.ts'
+  import Icon from './Icon.svelte'
 
   // `lean`: the rating a swipe in progress would give, lit up so the
   // gesture and the buttons read as one control.
@@ -27,8 +28,6 @@
   } = $props()
 
   const labels: Record<Rating, string> = { 1: 'Again', 2: 'Hard', 3: 'Good', 4: 'Easy' }
-  // The swipe each button stands for, so the mapping is learnt for good.
-  const glyph: Record<Rating, string> = { 1: '↓', 2: '←', 3: '→', 4: '↑' }
   const cls: Record<Rating, string> = { 1: 'again', 2: 'hard', 3: 'good', 4: 'easy' }
   const ratings: Rating[] = [1, 2, 3, 4]
 
@@ -46,13 +45,18 @@
       class="rate {cls[r]}"
       class:lean={lean === r}
       class:suggested={suggested === r}
-      class:kbd={keepFocus}
       onclick={() => onrate(r)}
       onmousedown={(e) => keepFocus && e.preventDefault()}
       aria-label="{labels[r]}, {intervals[r]}{suggested === r ? ', suggested' : ''}"
       aria-keyshortcuts={String(r)}
     >
-      <i class="dir" aria-hidden="true">{glyph[r]}</i>
+      <!-- The swipe it stands for, so the mapping is learnt for good; on the
+           suggested one, with the keyboard up, the Enter that takes it. -->
+      {#if keepFocus && suggested === r}
+        <i class="dir enter"><Icon name="enter" size={13} stroke={2.2} /></i>
+      {:else}
+        <i class="dir"><Icon name="arrow" size={12} stroke={2.4} /></i>
+      {/if}
       <span class="name">{labels[r]}</span>
       <span class="ivl">{intervals[r]}</span>
     </button>
@@ -98,11 +102,6 @@
     background: color-mix(in srgb, var(--c) 14%, var(--cb));
     box-shadow: inset 0 0 0 2px var(--c);
   }
-  .rate.suggested.kbd .name::after {
-    content: ' ↵';
-    font-weight: 500;
-    opacity: 0.7;
-  }
   .name {
     font-size: 15.5px;
     font-weight: 650;
@@ -111,7 +110,6 @@
   .ivl {
     font: 500 12px/1.2 var(--mono);
     font-variant-numeric: tabular-nums;
-    opacity: 0.88;
   }
   .again {
     --c: var(--again);
@@ -132,9 +130,22 @@
   }
   .dir {
     position: absolute;
-    top: 5px;
-    right: 7px;
-    font: 500 10px/1 var(--mono);
-    opacity: 0.45;
+    top: 6px;
+    right: 6px;
+    display: flex;
+    opacity: 0.6;
+  }
+  .again .dir {
+    transform: rotate(180deg);
+  }
+  .hard .dir {
+    transform: rotate(-90deg);
+  }
+  .good .dir {
+    transform: rotate(90deg);
+  }
+  .rate .dir.enter {
+    transform: none;
+    opacity: 0.85;
   }
 </style>

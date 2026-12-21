@@ -69,6 +69,7 @@
     max-width: 100%;
   }
   .btn-dd {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 7px;
@@ -87,6 +88,12 @@
     transition:
       background-color var(--t-fast) ease,
       border-color var(--t-fast) ease;
+  }
+  /* 36px to see, 44px to hit. */
+  .btn-dd::after {
+    content: '';
+    position: absolute;
+    inset: -5px 0;
   }
   .btn-dd:active,
   .btn-dd.open {

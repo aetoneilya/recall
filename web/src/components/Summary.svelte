@@ -282,9 +282,8 @@
     font: 600 19px/1.15 var(--mono);
   }
   .tally small {
-    font: 500 10px/1.2 var(--mono);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-size: 12px;
+    line-height: 1.2;
     color: var(--muted);
   }
   /* Studied days over the last 7 days, labelled by weekday initial. */
@@ -301,7 +300,9 @@
     flex-direction: column;
     align-items: center;
     gap: 4px;
-    font: 600 10px/1 var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
     color: var(--faint);
   }
   .day i {

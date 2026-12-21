@@ -43,7 +43,8 @@
 <style>
   .corner {
     position: absolute;
-    top: 3px;
+    /* Centred on the card's 48px context line. */
+    top: 2px;
     right: 3px;
     z-index: 2;
     display: flex;
@@ -70,7 +71,8 @@
     position: absolute;
     top: 46px;
     right: 0;
-    min-width: 200px;
+    width: max-content;
+    max-width: 280px;
     padding: 4px;
     border-radius: var(--radius-m);
     background: var(--surface);

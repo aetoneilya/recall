@@ -76,7 +76,7 @@
 <div class="screen">
   {#if !topic}
     <Header title="Grammar handbook" />
-    <div class="search">
+    <div class="searchbox">
       <Icon name="search" size={18} />
       <input type="search" bind:value={q} placeholder="Search the handbook" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search" />
     </div>
@@ -147,35 +147,8 @@
 </div>
 
 <style>
-  .search {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 44px;
-    padding: 0 12px;
+  .searchbox {
     margin-bottom: 12px;
-    border-radius: var(--radius-m);
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-    color: var(--faint);
-    transition:
-      background-color var(--t-fast) ease,
-      border-color var(--t-fast) ease,
-      box-shadow var(--t-fast) ease;
-  }
-  .search:focus-within {
-    background: var(--surface);
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-ring);
-  }
-  .search input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    border: 0;
-    padding: 0;
-    background: none;
-    box-shadow: none;
   }
   .topic {
     gap: 10px;

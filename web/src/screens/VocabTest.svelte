@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import BandShares from '../components/BandShares.svelte'
+  import Header from '../components/Header.svelte'
   import Icon from '../components/Icon.svelte'
   import ScaleLadder from '../components/ScaleLadder.svelte'
   import { HttpError } from '../lib/api.ts'
@@ -223,12 +224,7 @@
   </div>
 {:else}
   <div class="screen">
-    <div class="screen-title">
-      {#if !status.telegram}
-        <button class="icon-btn back" onclick={onBack} aria-label="Back"><Icon name="back" /></button>
-      {/if}
-      <h1 class="small">{phase === 'result' || phase === 'submitting' ? 'Your vocabulary' : 'Vocabulary test'}</h1>
-    </div>
+    <Header title={phase === 'result' || phase === 'submitting' ? 'Your vocabulary' : 'Vocabulary test'} onback={onBack} />
 
     {#if phase === 'unavailable'}
       <div class="empty">
@@ -307,7 +303,7 @@
     height: 100%;
     display: flex;
     flex-direction: column;
-    padding: var(--sat) calc(12px + var(--sar)) 0 calc(12px + var(--sal));
+    padding: var(--sat) var(--side-card-r) 0 var(--side-card-l);
     -webkit-user-select: none;
     user-select: none;
   }
@@ -372,10 +368,10 @@
     transition: transform var(--t-fast) var(--ease-out);
   }
   .ask {
-    font: 600 11.5px/1.2 var(--mono);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--faint);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--muted);
   }
   .word {
     margin-top: 30%;
@@ -452,12 +448,6 @@
     background: var(--surface-2);
   }
 
-  h1.small {
-    font-size: 22px;
-  }
-  .screen-title .back {
-    margin-left: -12px;
-  }
   .intro {
     padding: 24px 4px 0;
   }

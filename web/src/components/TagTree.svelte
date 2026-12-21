@@ -58,7 +58,7 @@
 {/snippet}
 
 {#if many}
-  <div class="search">
+  <div class="searchbox">
     <Icon name="search" size={16} />
     <input type="search" bind:value={q} placeholder="Find a tag" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Find a tag" />
   </div>
@@ -75,36 +75,8 @@
 </div>
 
 <style>
-  .search {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 40px;
-    padding: 0 12px;
+  .searchbox {
     margin-bottom: 8px;
-    border-radius: var(--radius-m);
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-    color: var(--faint);
-    transition:
-      background-color var(--t-fast) ease,
-      border-color var(--t-fast) ease,
-      box-shadow var(--t-fast) ease;
-  }
-  .search:focus-within {
-    background: var(--surface);
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-ring);
-  }
-  .search input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    border: 0;
-    padding: 0;
-    background: none;
-    box-shadow: none;
-    font-size: 15px;
   }
   .tree {
     display: flex;

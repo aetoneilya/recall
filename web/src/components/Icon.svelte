@@ -13,6 +13,7 @@
     plus: 'M12 5v14M5 12h14',
     minus: 'M5 12h14',
     arrow: 'M12 19V5M6 11l6-6 6 6',
+    enter: 'M19 5v6a3 3 0 0 1-3 3H5M9 10l-4 4 4 4',
     clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7.5V12l3 2',
     check: 'M5 12.5l4.5 4.5L19 7.5',
     x: 'M6 6l12 12M18 6L6 18',
@@ -53,6 +54,7 @@
   stroke-linecap="round"
   stroke-linejoin="round"
   aria-hidden="true"
+  data-icon={name}
 >
   <path d={paths[name]} />
 </svg>

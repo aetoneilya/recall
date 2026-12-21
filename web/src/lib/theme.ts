@@ -22,7 +22,7 @@ export const DEFAULT_STYLE: StyleChoice = 'nordic'
 export const DEFAULT_WORD_FONT: WordFontChoice = 'sans'
 
 export const STYLES: readonly StyleMeta[] = [
-  { id: 'nordic', name: 'Nordic Slate', note: 'Cool slate & cornflower', bg: ['#f4f6f9', '#11141c'], dots: ['#f4f6f9', '#181d28', '#3568f5'] },
+  { id: 'nordic', name: 'Nordic Slate', note: 'Cool slate & cornflower', bg: ['#f4f6f9', '#11141c'], dots: ['#f4f6f9', '#181d28', '#305fe5'] },
   { id: 'indigo', name: 'Paper & Indigo', note: 'Warm ivory & iris', bg: ['#f6f5f0', '#131317'], dots: ['#f6f5f0', '#1b1b21', '#4f46e5'] },
   { id: 'berry', name: 'Pearl & Berry', note: 'Pearl paper & rose-plum', bg: ['#f7f4f5', '#141216'], dots: ['#f7f4f5', '#1d1a20', '#b83560'] },
   { id: 'mono', name: 'Monochrome', note: 'Pure ink & silver', bg: ['#f5f5f4', '#101012'], dots: ['#f5f5f4', '#919197', '#18181b'] },

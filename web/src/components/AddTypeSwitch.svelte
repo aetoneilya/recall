@@ -31,27 +31,6 @@
 
 <style>
   .seg {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
-    padding: 3px;
     margin: 0 0 14px;
-    border-radius: var(--radius-m);
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-  }
-  .seg button {
-    height: 38px;
-    border-radius: calc(var(--radius-m) - 3px);
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--muted);
-    transition: background-color var(--t-fast) ease, color var(--t-fast) ease;
-  }
-  .seg button.on {
-    background: var(--surface);
-    color: var(--text);
-    font-weight: 600;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
   }
 </style>

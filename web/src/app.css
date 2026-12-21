@@ -4,16 +4,17 @@
    --surface, --text, --muted, --accent, --accent-text and --link inline on
    :root; derived borders, soft fills and rings follow automatically. */
 :root {
-  /* Nordic Slate (default): cool alabaster mist, crisp slate ink & cornflower accent */
+  /* Nordic Slate (default): cool alabaster mist, crisp slate ink & cornflower accent.
+     Every text colour here, --faint included, holds 4.5:1 on --bg and --surface. */
   --bg: #f4f6f9;
   --surface: #ffffff;
   --surface-2: #ebeff6;
   --text: #151b26;
   --muted: #5a6476;
-  --faint: #8a94a6;
+  --faint: #677183;
   --cta: #1c2434;
   --cta-text: #ffffff;
-  --accent: #3568f5;
+  --accent: #305fe5;
   --accent-text: #ffffff;
   --mark: var(--accent);
   --link: var(--accent);
@@ -44,6 +45,8 @@
   --accent-ring: color-mix(in srgb, var(--accent) 26%, transparent);
   --mark-soft: color-mix(in srgb, var(--mark) 12%, var(--surface));
   --mark-ring: color-mix(in srgb, var(--mark) 30%, transparent);
+  /* The raised segment of a segmented control. */
+  --thumb: var(--surface);
 
   /* Shape */
   --radius: 16px;
@@ -73,8 +76,6 @@
   --word-track: -0.028em;
   --word-list-weight: 600;
   --word-align: center;
-  --ctx-border: transparent;
-  --ctx-bg: transparent;
   --rule-width: 100%;
 
   /* Motion (Emil Kowalski's curves) */
@@ -93,6 +94,14 @@
   --sab: max(env(safe-area-inset-bottom), var(--tg-safe-area-inset-bottom, 0px));
   --sal: env(safe-area-inset-left);
   --sar: env(safe-area-inset-right);
+
+  /* The column everything sits in: the whole width on a phone, centred on
+     anything wider. Used as side paddings, so scrollbars stay at the edge. */
+  --col: 640px;
+  --side-l: max(calc(16px + var(--sal)), calc((100% - var(--col)) / 2));
+  --side-r: max(calc(16px + var(--sar)), calc((100% - var(--col)) / 2));
+  --side-card-l: max(calc(12px + var(--sal)), calc((100% - var(--col)) / 2));
+  --side-card-r: max(calc(12px + var(--sar)), calc((100% - var(--col)) / 2));
 
   color-scheme: light;
 }
@@ -129,7 +138,7 @@
   --surface-2: #eceae2;
   --text: #19191c;
   --muted: #62616a;
-  --faint: #918f99;
+  --faint: #706f78;
   --cta: #201f2d;
   --cta-text: #ffffff;
   --accent: #4f46e5;
@@ -143,7 +152,7 @@
   --surface-2: #ede7ea;
   --text: #1e181c;
   --muted: #695d64;
-  --faint: #978991;
+  --faint: #796c74;
   --cta: #2c1e26;
   --cta-text: #ffffff;
   --accent: #b83560;
@@ -157,7 +166,7 @@
   --surface-2: #eaeae8;
   --text: #141415;
   --muted: #636368;
-  --faint: #919197;
+  --faint: #6f6f75;
   --cta: #18181b;
   --cta-text: #ffffff;
   --accent: #27272a;
@@ -173,7 +182,7 @@
     --surface-2: #222938;
     --text: #ebeef5;
     --muted: #939db2;
-    --faint: #626c82;
+    --faint: #7b859a;
     --cta: #eaeef7;
     --cta-text: #121620;
     --accent: #7aa2f7;
@@ -194,6 +203,7 @@
     --c-suspended: #646e82;
     --accent-soft: color-mix(in srgb, var(--accent) 16%, var(--surface));
     --mark-soft: color-mix(in srgb, var(--mark) 16%, var(--surface));
+    --thumb: color-mix(in srgb, var(--text) 15%, var(--surface-2));
     color-scheme: dark;
   }
   :root[data-style='indigo']:not([data-theme='light']) {
@@ -202,7 +212,7 @@
     --surface-2: #25252e;
     --text: #ededf2;
     --muted: #9898a6;
-    --faint: #666675;
+    --faint: #838391;
     --cta: #ededf3;
     --cta-text: #15151b;
     --accent: #9690fb;
@@ -214,7 +224,7 @@
     --surface-2: #29242d;
     --text: #f1ebf1;
     --muted: #a296a2;
-    --faint: #6f6470;
+    --faint: #8b808c;
     --cta: #f2ebf2;
     --cta-text: #19131b;
     --accent: #f085a8;
@@ -226,7 +236,7 @@
     --surface-2: #232328;
     --text: #f0f0f2;
     --muted: #96969e;
-    --faint: #63636b;
+    --faint: #818189;
     --cta: #f0f0f2;
     --cta-text: #111113;
     --accent: #e4e4e8;
@@ -241,7 +251,7 @@
   --surface-2: #222938;
   --text: #ebeef5;
   --muted: #939db2;
-  --faint: #626c82;
+  --faint: #7b859a;
   --cta: #eaeef7;
   --cta-text: #121620;
   --accent: #7aa2f7;
@@ -262,6 +272,7 @@
   --c-suspended: #646e82;
   --accent-soft: color-mix(in srgb, var(--accent) 16%, var(--surface));
   --mark-soft: color-mix(in srgb, var(--mark) 16%, var(--surface));
+  --thumb: color-mix(in srgb, var(--text) 15%, var(--surface-2));
   color-scheme: dark;
 }
 
@@ -271,7 +282,7 @@
   --surface-2: #25252e;
   --text: #ededf2;
   --muted: #9898a6;
-  --faint: #666675;
+  --faint: #838391;
   --cta: #ededf3;
   --cta-text: #15151b;
   --accent: #9690fb;
@@ -284,7 +295,7 @@
   --surface-2: #29242d;
   --text: #f1ebf1;
   --muted: #a296a2;
-  --faint: #6f6470;
+  --faint: #8b808c;
   --cta: #f2ebf2;
   --cta-text: #19131b;
   --accent: #f085a8;
@@ -297,7 +308,7 @@
   --surface-2: #232328;
   --text: #f0f0f2;
   --muted: #96969e;
-  --faint: #63636b;
+  --faint: #818189;
   --cta: #f0f0f2;
   --cta-text: #111113;
   --accent: #e4e4e8;
@@ -451,7 +462,7 @@ a {
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  padding: calc(var(--sat) + 8px) calc(16px + var(--sar)) 32px calc(16px + var(--sal));
+  padding: calc(var(--sat) + 8px) var(--side-r) 32px var(--side-l);
 }
 
 .screen-title {
@@ -522,6 +533,12 @@ button.row:active {
   transition-duration: 0ms;
 }
 
+/* The chevron that says a row opens something is a mark, not text. */
+.row > svg[data-icon='chevron'] {
+  flex: none;
+  color: var(--faint);
+}
+
 .btn {
   display: inline-flex;
   align-items: center;
@@ -545,6 +562,14 @@ button.row:active {
   background: var(--cta);
   color: var(--cta-text);
   border-color: transparent;
+}
+
+/* Nothing to do yet: an empty slot in the button's shape, not greyed-out ink. */
+.btn.primary:disabled {
+  background: var(--surface-2);
+  color: var(--faint);
+  border-color: var(--border);
+  opacity: 1;
 }
 
 .btn.danger {
@@ -577,6 +602,76 @@ button.row:active {
 }
 
 .muted {
+  color: var(--muted);
+}
+
+/* Segmented control: equal segments, the chosen one raised. */
+.seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 3px;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.seg button {
+  min-height: 40px;
+  border-radius: calc(var(--radius-m) - 3px);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  transition:
+    background-color var(--t-fast) ease,
+    color var(--t-fast) ease;
+}
+
+.seg button.on {
+  background: var(--thumb);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 2px 8px -2px rgba(0, 0, 0, 0.1);
+}
+
+/* Search: an icon and a bare input in one shaded field. */
+.searchbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  transition:
+    background-color var(--t-fast) ease,
+    border-color var(--t-fast) ease,
+    box-shadow var(--t-fast) ease;
+}
+
+.searchbox:focus-within {
+  background: var(--surface);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.searchbox svg {
+  flex: none;
+}
+
+.searchbox input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.searchbox input::placeholder {
   color: var(--muted);
 }
 

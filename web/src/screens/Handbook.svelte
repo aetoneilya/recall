@@ -87,7 +87,8 @@
     {:else if !groups.length && !mine.length}
       <div class="empty">
         <Icon name="words" size={40} stroke={1.4} />
-        <p><strong>{q.trim() ? 'No matches' : 'No grammar here yet'}</strong>{q.trim() ? `Nothing mentions “${q.trim()}”.` : 'Add the Grammar handbook pack in Settings → Packs.'}</p>
+        <p><strong>{q.trim() ? 'No matches' : 'No grammar here yet'}</strong>{q.trim() ? `Nothing mentions “${q.trim()}”.` : 'The Grammar handbook pack brings the rules, with exercises for each.'}</p>
+        {#if !q.trim()}<button class="btn" onclick={() => navigate('/settings?packs')}>Open Packs</button>{/if}
       </div>
     {:else}
       {#each groups as [group, topics] (group)}
@@ -153,11 +154,6 @@
   .topic {
     gap: 10px;
   }
-  /* The title takes the row, so the level and chevron sit at the right edge on one line too. */
-  .grow {
-    flex: 1;
-    min-width: 0;
-  }
   .level {
     flex: none;
     font-variant-numeric: tabular-nums;
@@ -193,8 +189,8 @@
     font-size: 12.5px;
     color: var(--faint);
   }
-  .qa {
-    align-items: stretch;
+  .row.qa {
+    gap: 0;
     padding: 0;
   }
   .q {
@@ -211,11 +207,13 @@
     color: inherit;
   }
   .chev {
+    display: flex;
     color: var(--faint);
+    transform: rotate(90deg);
     transition: transform var(--t-fast) var(--ease-out);
   }
   .chev.on {
-    transform: rotate(90deg);
+    transform: rotate(-90deg);
   }
   .a {
     padding: 0 16px 14px;

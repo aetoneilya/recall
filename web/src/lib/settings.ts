@@ -1,7 +1,7 @@
 // Optimistic PATCH /api/me for the Settings screen: the change shows at once;
 // if the server refuses it, the fields it touched go back to what they were,
 // unless a later change has already replaced them.
-import type { Me, MePatch } from './types.ts'
+import type { FsrsParams, Me, MePatch } from './types.ts'
 
 // The fields of Me a patch sets directly (requestRetention lives under fsrs).
 export type MeFieldPatch = Omit<MePatch, 'requestRetention'>
@@ -81,6 +81,12 @@ export function searchZones(zones: string[], q: string): string[] {
   })
 }
 
+// "Moscow · UTC+3": the zone in force, at the end of its row.
+export function zoneValue(zone: string): string {
+  const city = zoneLabel(zone).split(' · ')[0]!
+  return city === 'UTC' ? city : `${city} · ${zoneOffset(zone)}`
+}
+
 export function deviceZone(): string | null {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || null
@@ -106,4 +112,19 @@ export function shortDate(iso: string, now = Date.now()): string {
   const d = new Date(iso)
   const sameYear = d.getFullYear() === new Date(now).getFullYear()
   return d.toLocaleDateString('en-GB', sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+// "synced at 14:05"; with the day for an app left open overnight.
+export function syncedText(at: number, now = Date.now()): string {
+  if (!at) return 'not synced yet'
+  const time = new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+  return new Date(at).toDateString() === new Date(now).toDateString() ? `synced at ${time}` : `synced ${shortDate(new Date(at).toISOString(), now)}, ${time}`
+}
+
+// What schedules the cards: weights trained on this account's reviews, or the
+// defaults until there are enough of them. `have`: reviews so far, once known.
+export function fsrsText(f: FsrsParams, have: number | null, now = Date.now()): { title: string; sub: string } {
+  const n = (k: number) => k.toLocaleString('en-US')
+  if (f.weights && f.trainedAt) return { title: 'Personal parameters', sub: `Trained ${shortDate(f.trainedAt, now)}${f.reviewsUsed ? ` on ${n(f.reviewsUsed)} reviews` : ''}` }
+  return { title: 'Default parameters', sub: `Yours are trained after ${f.minReviews ? n(f.minReviews) : 'enough'} reviews${have !== null ? `; you have ${n(have)}` : ''}` }
 }

@@ -142,10 +142,11 @@
   .toggle .chev {
     display: inline-flex;
     color: var(--faint);
+    transform: rotate(90deg);
     transition: transform var(--t-fast) var(--ease-out);
   }
   .toggle .chev.on {
-    transform: rotate(90deg);
+    transform: rotate(-90deg);
   }
   .note {
     margin: 16px 2px 0;

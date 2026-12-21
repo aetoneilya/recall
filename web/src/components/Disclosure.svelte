@@ -5,7 +5,7 @@
   // A list row that opens what's under it, in place: things to look up or
   // set once, out of the way of the daily ones. `value` at the right says
   // something while it's closed. Goes into a .group; what's inside mounts
-  // when it opens. `prose`: a few lines of text, not more rows.
+  // when it opens: rows, or with `prose` a few lines of text.
   let {
     label,
     sub,
@@ -22,24 +22,17 @@
   <span class="chev" class:open><Icon name="chevron" size={16} stroke={2} /></span>
 </button>
 {#if open}
-  <div class="body" class:prose>{@render children()}</div>
+  <div class={['body', prose ? 'prose' : 'rows']}>{@render children()}</div>
 {/if}
 
 <style>
-  .grow {
-    flex: 1;
-    min-width: 0;
+  /* Open, it heads what it opened. */
+  .row[aria-expanded='true'] {
+    font-weight: 600;
   }
-  .sub {
-    display: block;
-    font-size: 13px;
-    color: var(--muted);
-  }
+  .sub,
   .value {
-    flex: none;
-    font-size: 15px;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
+    font-weight: 400;
   }
   .chev {
     flex: none;

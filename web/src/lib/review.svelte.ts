@@ -245,13 +245,15 @@ class ReviewSession {
     this.refreshing = true
     const startedAt = Date.now()
     try {
-      await flushNow()
+      const uploaded = await flushNow()
       const asked = this.deckId
       const [res, decks] = await Promise.all([api.queue(200, asked || undefined), getDecks(true).catch(() => null)])
       // A deck changed here since this round began (a filter, a setting)
       // keeps the local copy: the server's answer may predate the change.
       if (decks) this.decks = Object.fromEntries(decks.map((d) => [d.id, (this.editedAt[d.id] ?? 0) >= startedAt && this.decks[d.id] ? this.decks[d.id]! : d]))
       this.queueDecks = res.decks
+      // Nothing left to upload and the day fetched: that's a sync.
+      if (uploaded) status.lastSync = Date.now()
       // No deck chosen yet, or the chosen one is gone (deleted, merged): the first.
       if (!asked || (res.decks.length && !res.decks.some((d) => d.id === asked))) {
         this.choose(res.decks[0]?.id ?? '')

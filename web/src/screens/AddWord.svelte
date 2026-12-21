@@ -767,8 +767,6 @@
     color: var(--faint);
   }
   .recent .grow {
-    flex: 1;
-    min-width: 0;
     color: var(--text);
     overflow: hidden;
     text-overflow: ellipsis;

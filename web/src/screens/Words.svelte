@@ -232,7 +232,7 @@
     {/if}
 
     {#if showHandbook}
-      <button class="handbook" onclick={() => navigate(`/handbook?deck=${deckId}&from=${from}`)}>
+      <button class="row handbook" onclick={() => navigate(`/handbook?deck=${deckId}&from=${from}`)}>
         <Icon name="words" size={18} />
         <span class="grow">Grammar handbook<span class="sub">The theory behind the rules</span></span>
         <Icon name="chevron" size={16} />
@@ -570,37 +570,19 @@
     white-space: nowrap;
   }
   .handbook {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    min-height: 52px;
     padding: 9px 14px;
     margin: 2px 0 10px;
     border-radius: var(--radius-m);
     border: 1px solid var(--border);
-    text-align: left;
     color: var(--accent);
-    background: var(--surface);
-    transition: background-color var(--t-fast) ease;
-  }
-  .handbook:active {
-    background: var(--surface-2);
-    transition-duration: 0ms;
-  }
-  .handbook :global(svg[data-icon='chevron']) {
-    color: var(--faint);
+    background-color: var(--surface);
   }
   .handbook .grow {
-    flex: 1;
     color: var(--text);
     font-weight: 600;
   }
   .handbook .sub {
-    display: block;
-    font-size: 13px;
     font-weight: 400;
-    color: var(--muted);
   }
   .dict-label {
     margin-top: 16px;

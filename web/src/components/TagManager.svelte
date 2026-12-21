@@ -225,11 +225,6 @@
     display: flex;
     gap: 8px;
   }
-  .edit-row :global(.btn.small) {
-    min-height: 40px;
-    padding: 0 14px;
-    font-size: 14px;
-  }
   .hint {
     margin: 0;
     font-size: 12.5px;

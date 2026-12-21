@@ -427,8 +427,11 @@
     margin-right: 8px;
     vertical-align: -1.5px;
   }
-  thead .sub {
+  table .sub {
+    display: block;
+    font-size: 13px;
     font-weight: 400;
+    color: var(--muted);
   }
   .zero {
     color: var(--faint);
@@ -489,17 +492,8 @@
     grid-column: 1 / -1;
     height: 4px;
   }
-  .grow {
-    flex: 1;
-    min-width: 0;
-  }
   .num {
     font-variant-numeric: tabular-nums;
-  }
-  .sub {
-    display: block;
-    font-size: 13px;
-    color: var(--muted);
   }
   .value,
   .today {

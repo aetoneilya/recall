@@ -346,12 +346,6 @@
   .r4 {
     background: var(--easy);
   }
-  .btn.small {
-    min-height: 40px;
-    padding: 0 12px;
-    font-size: 14px;
-    flex: none;
-  }
   .danger-zone {
     display: flex;
     gap: 10px;

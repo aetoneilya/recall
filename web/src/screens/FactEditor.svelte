@@ -828,12 +828,6 @@
     font-size: 13px;
     color: var(--faint);
   }
-  .btn.small {
-    min-height: 40px;
-    padding: 0 12px;
-    font-size: 14px;
-    flex: none;
-  }
   .hint.wanted {
     color: var(--accent);
   }

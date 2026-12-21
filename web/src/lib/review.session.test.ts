@@ -8,16 +8,17 @@ import { GAP_MS } from './queue.ts'
 const h = vi.hoisted(() => ({
   queues: [] as { items: unknown[]; counts: { new: number; learning: number; review: number }; decks: unknown[] }[],
   gate: null as Promise<void> | null,
+  uploaded: true,
   toasts: [] as string[],
 }))
 
 vi.mock('./app.svelte.ts', () => {
   const deck = { id: 'dk_en', name: 'English', targetLang: 'en', nativeLang: 'ru', newPerDay: 2, forwardEnabled: true, reverseEnabled: true, reverseAfterDays: null, typeAnswer: 'off', reviewFilter: null, createdAt: '', counts: {}, tags: [] }
   return {
-    status: { day: { timeZone: 'Europe/Moscow', startHour: 4 }, online: true },
+    status: { day: { timeZone: 'Europe/Moscow', startHour: 4 }, online: true, lastSync: 0 },
     flushNow: async () => {
       if (h.gate) await h.gate
-      return true
+      return h.uploaded
     },
     scheduleFlush: () => {},
     kv: { get: async () => undefined, set: async () => {}, del: async () => {} },
@@ -82,6 +83,29 @@ describe('+5 new at the end of a session', () => {
     await session.moreNew(5)
     ;(api as { queue: unknown }).queue = queue
     expect(h.toasts).toEqual(["Couldn't load the new cards: 500 queue failed"])
+  })
+})
+
+describe('the last sync', () => {
+  it('is a day fetched with nothing left to upload', async () => {
+    const { session } = await import('./review.svelte.ts')
+    const { api, status } = await import('./app.svelte.ts')
+    session.deckId = 'dk_en'
+    status.lastSync = 0
+    // Ratings still wait: the queue came, but the server hasn't got them.
+    h.uploaded = false
+    await session.refresh()
+    expect(status.lastSync).toBe(0)
+    h.uploaded = true
+    const queue = api.queue
+    ;(api as { queue: unknown }).queue = async () => {
+      throw new Error('500 queue failed')
+    }
+    await session.refresh()
+    ;(api as { queue: unknown }).queue = queue
+    expect(status.lastSync).toBe(0)
+    await session.refresh()
+    expect(Date.now() - status.lastSync).toBeLessThan(5000)
   })
 })
 

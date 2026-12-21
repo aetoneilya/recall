@@ -242,15 +242,6 @@
   .section-label + .group {
     margin-top: 0;
   }
-  .grow {
-    flex: 1;
-    min-width: 0;
-  }
-  .sub {
-    display: block;
-    font-size: 13px;
-    color: var(--muted);
-  }
   .sub.accent {
     color: var(--accent);
   }
@@ -307,8 +298,8 @@
     color: var(--muted);
   }
   .summary .value {
-    flex: none;
     max-width: 62%;
+    white-space: normal;
     text-align: right;
     color: var(--text);
     font-weight: 500;

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { HttpError } from './api.ts'
-import { patchMeOptimistic, relTime, searchZones, type MeStore } from './settings.ts'
+import { fsrsText, patchMeOptimistic, relTime, searchZones, syncedText, zoneValue, type MeStore } from './settings.ts'
 import type { Me, MePatch } from './types.ts'
 
 const ME: Me = {
@@ -106,5 +106,27 @@ describe('settings helpers', () => {
     expect(relTime('2026-10-20T09:00:00Z', now)).toBe('yesterday')
     expect(relTime('2026-10-17T09:00:00Z', now)).toBe('4 days ago')
     expect(relTime('2026-09-02T09:00:00Z', now)).toBe('2 Sept')
+  })
+
+  it('names the zone in force by its city', () => {
+    expect(zoneValue('Asia/Tbilisi')).toBe('Tbilisi · UTC+4')
+    expect(zoneValue('UTC')).toBe('UTC')
+  })
+
+  it('says when it last synced, with the day once that was not today', () => {
+    // Local times: the text is in the device's own zone.
+    const now = new Date(2026, 9, 21, 18, 0).getTime()
+    expect(syncedText(0, now)).toBe('not synced yet')
+    expect(syncedText(new Date(2026, 9, 21, 9, 5).getTime(), now)).toBe('synced at 09:05')
+    expect(syncedText(new Date(2026, 9, 20, 23, 40).getTime(), now)).toBe('synced 20 Oct, 23:40')
+  })
+
+  it('says what schedules the cards', () => {
+    const now = Date.parse('2026-10-21T12:00:00Z')
+    const none = { weights: null, requestRetention: 0.9, trainedAt: null, minReviews: 1000 }
+    expect(fsrsText(none, null, now)).toEqual({ title: 'Default parameters', sub: 'Yours are trained after 1,000 reviews' })
+    expect(fsrsText(none, 312, now).sub).toBe('Yours are trained after 1,000 reviews; you have 312')
+    const own = { weights: [1, 2], requestRetention: 0.9, trainedAt: '2026-10-12T12:00:00Z', reviewsUsed: 4210 }
+    expect(fsrsText(own, null, now)).toEqual({ title: 'Personal parameters', sub: 'Trained 12 Oct on 4,210 reviews' })
   })
 })

@@ -1,16 +1,16 @@
 <script lang="ts">
   import { dedupeKey, posLabel, tagMatches, type CardType, type Direction } from '@recall/core'
-  import Sheet from '../components/Sheet.svelte'
-  import TagTree from '../components/TagTree.svelte'
-  import { tagLabel } from '../lib/tagTree.ts'
   import { onMount } from 'svelte'
-  import { openAdd } from '../lib/add.ts'
   import DeckSwitcher from '../components/DeckSwitcher.svelte'
+  import FilterChips from '../components/FilterChips.svelte'
   import Icon from '../components/Icon.svelte'
+  import LibraryFilterSheet from '../components/LibraryFilterSheet.svelte'
+  import StateMark from '../components/StateMark.svelte'
+  import { openAdd } from '../lib/add.ts'
   import { api, status } from '../lib/app.svelte.ts'
   import { hasDeckLanguages, isEnRuDeck } from '../lib/decks.ts'
   import { facts } from '../lib/facts.svelte.ts'
-  import { deckContents, deckTotal, libraryFacets, libraryRows, type LibrarySort } from '../lib/library.ts'
+  import { countLine, deckContents, deckTotal, factLine, libraryChips, libraryFacets, libraryRows, type LibrarySort } from '../lib/library.ts'
   import { renderInline } from '../lib/markdown.ts'
   import { session } from '../lib/review.svelte.ts'
   import { TYPE_NAMES } from '../lib/reviewFilter.ts'
@@ -18,8 +18,7 @@
   import { haptic } from '../lib/telegram.ts'
   import { errorText, showToast } from '../lib/toast.svelte.ts'
   import type { AutofillResult, WordItem } from '../lib/types.ts'
-  import { dirState, type DirState } from '../lib/wordFilter.ts'
-  import { POS_NAMES } from '../lib/wordForm.ts'
+  import { dirState, STATE_NAMES } from '../lib/wordFilter.ts'
   import { wordsView } from '../lib/wordsView.svelte.ts'
   import { words } from '../lib/words.svelte.ts'
 
@@ -82,26 +81,22 @@
     }
   })
   const hasGrammar = $derived(contents.types.rule > 0 || contents.tags.some((t) => t.tag.startsWith('Grammar/') || t.tag === 'Grammar' || t.tag === 'Grammar theory'))
-  const filtered = $derived(!!(f.status || f.pos || f.cefr || f.state || f.tags.length || f.type))
-  let tagsOpen = $state(false)
+  // The theory belongs to the grammar cards: offered while looking at them.
+  const showHandbook = $derived(hasGrammar && !f.q.trim() && (contents.types.rule ? f.type === 'rule' : f.type !== 'word'))
+  const chips = $derived(libraryChips(f))
+  const filtered = $derived(chips.length > 0 || !!f.type)
+  let filterOpen = $state(false)
   // Like the review filter (library.libraryFacets): a type, part of speech,
   // level or state is counted under the other picks, so the rest of its row
   // stays on offer (the type chips switch modes); tags drill down. Picked
   // options always stay listed so they can be taken off.
   const facets = $derived(loaded ? libraryFacets(words.all!, facts.all!, deckId, f) : null)
   const typeCounts = $derived<Partial<Record<CardType, number>>>(facets?.types ?? {})
-  const tagOptions = $derived(facets?.tags ?? [])
-  const posOptions = $derived(facets?.pos ?? [])
-  const cefrOptions = $derived(facets?.cefr ?? [])
-  const stateOptions = $derived(facets?.states ?? [])
   const wordsOnly = $derived(f.type === 'word' || (presentTypes.length === 1 && presentTypes[0] === 'word'))
 
-  const STATE_NAMES: Record<DirState, string> = { new: 'New', learning: 'Learning', known: 'Known', fading: 'Fading', suspended: 'Suspended', off: 'Off' }
   const SORT_NAMES = $derived<Partial<Record<LibrarySort, string>>>(
     wordsOnly ? { recent: 'Recent', alpha: 'A–Z', freq: 'Most common', difficulty: 'Hardest' } : { recent: 'Recent', alpha: 'A–Z', difficulty: 'Hardest' },
   )
-  // Dropped cards are hidden unless asked for; open one to restore it.
-  const STATUS_NAMES: Record<'' | 'rejected' | 'all', string> = { '': 'Active', rejected: 'Dropped', all: 'Active & dropped' }
   const dirs: Direction[] = ['forward', 'reverse']
   const dirName: Record<Direction, string> = { forward: 'EN→RU', reverse: 'RU→EN' }
 
@@ -113,8 +108,8 @@
     return { destroy: () => io.disconnect() }
   }
 
+  // Everything the chips show; the type keeps its own row.
   function clearFilters() {
-    f.type = ''
     f.tags = []
     f.status = ''
     f.pos = ''
@@ -208,13 +203,17 @@
   <div class="screen" bind:this={wordsView.scroller} onscroll={(e) => (wordsView.scrollTop = e.currentTarget.scrollTop)}>
     <div class="screen-title">
       <h1>Cards</h1>
-      {#if rows}<span class="total">{rows.length === total ? total : `${rows.length} of ${total}`}</span>{/if}
+      <DeckSwitcher options={choices} selected={deckId} onselect={(id) => session.selectDeck(id)} end />
     </div>
-    <div class="switcher"><DeckSwitcher options={choices} selected={deckId} onselect={(id) => session.selectDeck(id)} /></div>
 
-    <div class="search">
-      <Icon name="search" size={18} />
-      <input type="search" bind:value={f.q} placeholder={hasEnRuDict ? 'Search cards or dictionary' : 'Search cards'} autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search" />
+    <div class="tools">
+      <div class="searchbox">
+        <Icon name="search" size={18} />
+        <input type="search" bind:value={f.q} placeholder={hasEnRuDict ? 'Search cards or dictionary' : 'Search cards'} autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search" />
+      </div>
+      <button class="filter" class:on={chips.length > 0} onclick={() => (filterOpen = true)} disabled={!facets} aria-haspopup="dialog" aria-label="Filter cards{chips.length ? `, ${chips.length} on` : ''}">
+        <Icon name="filter" size={18} stroke={2} />
+      </button>
     </div>
 
     {#if presentTypes.length > 1}
@@ -226,56 +225,19 @@
       </div>
     {/if}
 
-    {#if hasGrammar}
+    {#if chips.length}
+      <div class="chips-row">
+        <FilterChips {chips} label="Filters" onopen={() => (filterOpen = true)} onremove={(c) => Object.assign(f, c.without)} onclear={clearFilters} />
+      </div>
+    {/if}
+
+    {#if showHandbook}
       <button class="handbook" onclick={() => navigate(`/handbook?deck=${deckId}&from=${from}`)}>
         <Icon name="words" size={18} />
         <span class="grow">Grammar handbook<span class="sub">The theory behind the rules</span></span>
         <Icon name="chevron" size={16} />
       </button>
     {/if}
-
-    <div class="filters" role="group" aria-label="Filters">
-      <label class="pick" class:on={f.sort !== 'recent'}>
-        <span>{SORT_NAMES[f.sort] ?? 'Recent'}</span>
-        <select bind:value={f.sort} aria-label="Sort">
-          {#each Object.entries(SORT_NAMES) as [k, v] (k)}<option value={k}>{v}</option>{/each}
-        </select>
-      </label>
-      {#if contents.tags.length}
-        <button class="pick" class:on={f.tags.length} onclick={() => (tagsOpen = true)} aria-haspopup="dialog">
-          <span>{f.tags.length ? f.tags.map((t) => tagLabel(t).leaf).join(', ') : 'Any tag'}</span>
-        </button>
-      {/if}
-      <label class="pick" class:on={f.state}>
-        <span>{f.state ? STATE_NAMES[f.state] : 'Any state'}</span>
-        <select bind:value={f.state} aria-label="State">
-          <option value="">Any state</option>
-          {#each stateOptions as s (s.value)}<option value={s.value}>{STATE_NAMES[s.value]} ({s.n})</option>{/each}
-        </select>
-      </label>
-      <label class="pick" class:on={f.status}>
-        <span>{STATUS_NAMES[f.status === 'active' ? '' : f.status]}</span>
-        <select bind:value={f.status} aria-label="Status">
-          {#each Object.entries(STATUS_NAMES) as [k, v] (k)}<option value={k}>{v}</option>{/each}
-        </select>
-      </label>
-      {#if wordsOnly}
-        <label class="pick" class:on={f.pos}>
-          <span>{f.pos ? POS_NAMES[f.pos] : 'Any part'}</span>
-          <select bind:value={f.pos} aria-label="Part of speech">
-            <option value="">Any part of speech</option>
-            {#each posOptions as p (p.value)}<option value={p.value}>{POS_NAMES[p.value]} ({p.n})</option>{/each}
-          </select>
-        </label>
-        <label class="pick" class:on={f.cefr}>
-          <span>{f.cefr || 'Any level'}</span>
-          <select bind:value={f.cefr} aria-label="CEFR level">
-            <option value="">Any level</option>
-            {#each cefrOptions as c (c.value)}<option value={c.value}>{c.value} ({c.n})</option>{/each}
-          </select>
-        </label>
-      {/if}
-    </div>
 
     {#if !rows}
       {#if words.error || facts.error}
@@ -296,7 +258,7 @@
         <Icon name={f.q ? 'search' : 'words'} size={40} stroke={1.4} />
         {#if f.q || filtered}
           <p><strong>No matches</strong>{f.q ? `Nothing contains “${f.q.trim()}”${filtered ? ' with these filters' : ''}.` : 'No card fits these filters.'}</p>
-          {#if filtered}<button class="btn" onclick={clearFilters}>Clear filters</button>{/if}
+          {#if filtered}<button class="btn" onclick={() => (clearFilters(), (f.type = ''))}>Clear filters</button>{/if}
         {:else}
           <p><strong>No cards in {deck?.name ?? 'this deck'} yet</strong>Add words you meet, questions to remember, or grammar rules to practise.</p>
         {/if}
@@ -304,41 +266,43 @@
       </div>
     {:else}
       {#if rows.length}
+        <div class="list-head">
+          <span>{countLine(rows.length, total)}</span>
+          <label class="sort">
+            <span>{SORT_NAMES[f.sort] ?? 'Recent'}</span><Icon name="chevron" size={12} stroke={2.4} />
+            <select bind:value={f.sort} aria-label="Sort">
+              {#each Object.entries(SORT_NAMES) as [k, v] (k)}<option value={k}>{v}</option>{/each}
+            </select>
+          </label>
+        </div>
         <div class="group">
           {#each rows.slice(0, shown) as r (r.id)}
             {#if r.kind === 'word'}
               {@const w = r.item}
-              <button class="row word" onclick={() => openWord(w.id)}>
+              <button class="row item" onclick={() => openWord(w.id)}>
                 <span class="main">
                   <span class="line1">
                     <span class="term" lang="en">{w.term}</span>
                     {#if posLabel(w.pos)}<span class="pos">{posLabel(w.pos)}</span>{/if}
-                    {#if w.status === 'rejected'}<span class="chip status rejected">dropped</span>{/if}
+                    {#if w.status === 'rejected'}<span class="chip dropped">dropped</span>{/if}
                   </span>
                   <span class="tr" lang="ru">{w.translations.join(', ')}</span>
                 </span>
-                <span class="dots" aria-label={dirs.map((d) => `${dirName[d]} ${STATE_NAMES[dirState(w.cards[d]) ?? 'new']}`).join(', ')}>
-                  {#each dirs as d (d)}
-                    {@const s = dirState(w.cards[d])}
-                    <i class="dot {s ?? 'none'}" title="{dirName[d]}: {s ? STATE_NAMES[s] : '—'}"></i>
-                  {/each}
+                <span class="marks">
+                  {#each dirs as d (d)}{@const s = dirState(w.cards[d])}<StateMark state={s} title="{dirName[d]}: {s ? STATE_NAMES[s] : 'no card'}" />{/each}
                 </span>
               </button>
             {:else}
               {@const x = r.item}
-              {@const s = dirState(x.card)}
-              <button class="row fact" onclick={() => openFact(x.id)}>
+              <button class="row item" onclick={() => openFact(x.id)}>
                 <span class="main">
                   <!-- renderInline escapes before adding its own tags. -->
                   <span class="q">{@html renderInline(x.front)}</span>
-                  <span class="sub">
-                    {#if r.kind === 'rule'}<span class="kind">Grammar · {x.exercises?.active ?? 0} exercises</span>{/if}
-                    <span class="state {s ?? 'none'}">{s ? STATE_NAMES[s] : 'No card'}</span>
-                    {#if x.status === 'rejected'}<span class="chip status rejected">dropped</span>{/if}
-                    {#each x.tags as t (t)}{@const l = tagLabel(t)}<span class="tag">{#if l.parent}<i>{`${l.parent} › `}</i>{/if}{l.leaf}</span>{/each}
-                  </span>
+                  {#if x.status === 'rejected' || factLine(x)}
+                    <span class="line2">{#if x.status === 'rejected'}<span class="chip dropped">dropped</span>{/if}<span class="cut">{factLine(x)}</span></span>
+                  {/if}
                 </span>
-                <i class="dot {s ?? 'none'}" aria-hidden="true"></i>
+                <span class="marks"><StateMark state={dirState(x.card)} /></span>
               </button>
             {/if}
           {/each}
@@ -352,7 +316,7 @@
           {#each dictEntries as entry (entry.draft.term + ':' + entry.draft.pos)}
             {@const d = entry.draft}
             {@const k = dedupeKey(d.term, d.pos)}
-            <div class="row word dict-row">
+            <div class="row item">
               <button class="dict-open" onclick={() => openAdd(deck, '/words', { term: d.term })}>
                 <span class="line1">
                   <span class="term" lang="en">{d.term}</span>
@@ -371,14 +335,8 @@
     {/if}
   </div>
 
-  {#if tagsOpen}
-    <Sheet title="Tags" onclose={() => (tagsOpen = false)}>
-      <TagTree tags={tagOptions} selected={f.tags} onchange={(t) => (f.tags = t)} />
-      <div class="sheet-actions">
-        <button class="btn" onclick={() => (f.tags = [])} disabled={!f.tags.length}>Clear</button>
-        <button class="btn primary grow" onclick={() => (tagsOpen = false)}>Done</button>
-      </div>
-    </Sheet>
+  {#if filterOpen && facets}
+    <LibraryFilterSheet filter={f} {facets} words={wordsOnly} count={rows?.length ?? 0} onchange={(patch) => Object.assign(f, patch)} onclear={clearFilters} onclose={() => (filterOpen = false)} />
   {/if}
 
   <button class="fab" onclick={() => openAdd(deck, '/words')} aria-label="Add a card"><Icon name="plus" size={26} stroke={2.2} /></button>
@@ -392,89 +350,82 @@
   .screen {
     padding-bottom: 96px;
   }
-  .total {
-    font: 500 14px/1 var(--mono);
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-  .search {
+  /* Search and filter stay in reach while the list scrolls. */
+  .tools {
     position: sticky;
     top: -8px;
     z-index: 2;
     display: flex;
-    align-items: center;
-    background: var(--bg);
+    gap: 8px;
     padding: 4px 0 8px;
-    color: var(--faint);
+    background: var(--bg);
   }
-  .search :global(svg) {
-    position: absolute;
-    left: 12px;
+  .tools .searchbox {
+    flex: 1;
+    min-width: 0;
   }
-  .search input {
-    padding-left: 38px;
-    border-radius: var(--radius-m);
-    background: var(--surface-2);
-    border-color: var(--border);
-  }
-  .search input:focus {
-    background: var(--surface);
-    border-color: var(--accent);
-  }
-  .filters {
-    display: flex;
-    gap: 6px;
-    overflow-x: auto;
-    margin: 2px -16px 12px;
-    padding: 4px 16px;
-    scrollbar-width: none;
-  }
-  .filters::-webkit-scrollbar {
-    display: none;
-  }
-  /* A native select under a crisp bordered chip: one tap opens the system picker. */
-  .pick {
-    position: relative;
+  .filter {
     flex: none;
-    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    display: flex;
     align-items: center;
-    height: 34px;
-    padding: 0 25px 0 11px;
-    border-radius: var(--radius-s);
-    background: var(--surface);
+    justify-content: center;
+    border-radius: var(--radius-m);
     border: 1px solid var(--border);
+    background: var(--surface);
     color: var(--muted);
-    font-size: 13.5px;
-    font-weight: 500;
-    white-space: nowrap;
+    transition:
+      transform var(--t-press) var(--ease-out),
+      background-color var(--t-fast) ease,
+      border-color var(--t-fast) ease,
+      color var(--t-fast) ease;
   }
-  .pick::after {
-    content: '';
-    position: absolute;
-    right: 10px;
-    top: 11px;
-    width: 5.5px;
-    height: 5.5px;
-    border-right: 1.5px solid currentColor;
-    border-bottom: 1.5px solid currentColor;
-    transform: rotate(45deg);
-    opacity: 0.7;
+  .filter:active {
+    transform: scale(0.94);
   }
-  .pick.on {
+  .filter.on {
+    color: var(--accent);
     background: var(--accent-soft);
     border-color: var(--accent-ring);
-    color: var(--accent);
   }
-  .pick select {
+  .chips-row {
+    --bleed: 16px;
+    margin-top: -4px;
+  }
+  .list-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 36px;
+    padding: 0 2px 0 4px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  /* A native select under its value: one tap opens the system picker. */
+  .sort {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 36px;
+    padding: 0 4px;
+  }
+  .sort :global(svg) {
+    transform: rotate(90deg);
+  }
+  .sort select {
     position: absolute;
-    inset: 0;
-    opacity: 0;
-    width: 100%;
+    inset: -4px -4px -4px -20px;
+    width: auto;
+    height: 44px;
     padding: 0;
+    opacity: 0;
     cursor: pointer;
   }
-  .word {
-    gap: 10px;
+  .item {
     min-height: 60px;
   }
   .main {
@@ -503,11 +454,9 @@
     font: italic 400 13.5px/1.2 var(--font-serif);
     color: var(--faint);
   }
-  .status {
+  .dropped {
     flex: none;
     align-self: center;
-  }
-  .status.rejected {
     color: var(--again);
   }
   .tr {
@@ -517,47 +466,19 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .dots {
+  .marks {
     flex: none;
     display: flex;
     gap: 5px;
   }
-  .dot {
-    display: inline-block;
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: var(--surface-2);
-  }
-  .dot.new {
-    background: var(--c-new);
-  }
-  .dot.learning {
-    background: var(--c-learn);
-  }
-  .dot.known {
-    background: var(--c-review);
-  }
-  /* Known once, recall now below 90%: the review colour, hollow. */
-  .dot.fading {
-    background: transparent;
-    box-shadow: inset 0 0 0 2px var(--c-review);
-  }
-  .dot.suspended,
-  .dot.off {
-    background: transparent;
-    box-shadow: inset 0 0 0 1.5px var(--c-suspended);
-  }
   .sentinel {
     height: 1px;
   }
-  .faint {
-    color: var(--faint);
-  }
   .fab {
     position: absolute;
-    /* Clear of the tab bar (24px) and in from its last tab. */
-    right: calc(20px + var(--sar));
+    /* Clear of the tab bar (24px) and in from its last tab; in a wide window,
+       over the end of the column. */
+    right: max(calc(20px + var(--sar)), calc((100% - var(--col)) / 2 + 4px));
     bottom: 24px;
     width: 58px;
     height: 58px;
@@ -573,16 +494,13 @@
   .fab:active {
     transform: scale(0.92);
   }
-  .switcher {
-    margin: -2px 0 10px;
-  }
   /* Padded vertically (and pulled back by the margin) so the chips' 44px hit
      areas fit inside the scroller, which clips. */
   .types {
     display: flex;
     gap: 6px;
     overflow-x: auto;
-    margin: -6px -16px 2px;
+    margin: -4px -16px 0;
     padding: 7px 16px;
     scrollbar-width: none;
   }
@@ -618,10 +536,6 @@
   .types button.on b {
     color: inherit;
   }
-  .fact {
-    gap: 10px;
-    min-height: 60px;
-  }
   .q {
     font-family: var(--font-display);
     font-weight: 600;
@@ -641,46 +555,19 @@
   .q :global(em.wl) {
     color: var(--muted);
   }
-  .sub {
+  .line2 {
     display: flex;
     align-items: center;
     gap: 6px;
     min-width: 0;
-    overflow: hidden;
     font-size: 13px;
     color: var(--muted);
-    white-space: nowrap;
   }
-  .kind {
-    color: var(--accent);
-    font-weight: 500;
-  }
-  .state.new {
-    color: var(--c-new);
-  }
-  .state.learning {
-    color: var(--c-learn);
-  }
-  .state.known,
-  .state.fading {
-    color: var(--c-review);
-  }
-  .state.suspended,
-  .state.off,
-  .state.none {
-    color: var(--faint);
-  }
-  .tag {
+  .cut {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  .tag::before {
-    content: '·';
-    margin-right: 6px;
-    color: var(--faint);
-  }
-  .fact .dot {
-    flex: none;
+    white-space: nowrap;
   }
   .handbook {
     display: flex;
@@ -701,6 +588,9 @@
     background: var(--surface-2);
     transition-duration: 0ms;
   }
+  .handbook :global(svg[data-icon='chevron']) {
+    color: var(--faint);
+  }
   .handbook .grow {
     flex: 1;
     color: var(--text);
@@ -712,25 +602,8 @@
     font-weight: 400;
     color: var(--muted);
   }
-  .tag i {
-    font-style: normal;
-    color: var(--faint);
-  }
-  .sheet-actions {
-    display: flex;
-    gap: 8px;
-    margin-top: 16px;
-  }
-  .sheet-actions .grow {
-    flex: 1;
-  }
   .dict-label {
     margin-top: 16px;
-  }
-  .dict-row {
-    align-items: center;
-    padding-top: 10px;
-    padding-bottom: 10px;
   }
   .dict-open {
     flex: 1;

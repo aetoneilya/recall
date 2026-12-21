@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deckContents, deckTotal, emptyLibraryFilter, libraryFacets, libraryRows, type LibraryFilter } from './library.ts'
+import { countLine, deckContents, deckTotal, emptyLibraryFilter, factLine, libraryChips, libraryFacets, libraryRows, type LibraryFilter } from './library.ts'
 import type { CardSummary, FactItem, WordItem } from './types.ts'
 
 const card = (p: Partial<CardSummary> = {}): CardSummary => ({
@@ -47,6 +47,41 @@ describe('the Cards list', () => {
 
   it('counts what a deck has for the chips', () => {
     expect(deckContents(words, facts, 'dk_en')).toEqual({ types: { word: 2, fact: 1, rule: 1 }, tags: [{ tag: 'phrasal', n: 2 }, { tag: 'Grammar/Prepositions', n: 1 }] })
+  })
+})
+
+describe('the filter as chips', () => {
+  const chips = (f: Partial<LibraryFilter>) => libraryChips({ ...emptyLibraryFilter(), ...f })
+
+  it('names each pick once; the search, type and sort have their own controls', () => {
+    expect(chips({ q: 'bone', type: 'word', sort: 'alpha' })).toEqual([])
+    expect(chips({ state: 'fading', tags: ['Books/Dracula', 'claude'], pos: 'phrasal_verb', cefr: 'B2', status: 'rejected' }).map((c) => c.label)).toEqual([
+      'Fading', 'Dracula', 'claude', 'Phrasal verbs', 'B2', 'Dropped',
+    ])
+  })
+
+  it('taking a chip off leaves the other picks', () => {
+    const f: LibraryFilter = { ...emptyLibraryFilter(), state: 'new', tags: ['Books/Dracula', 'claude'], status: 'all' }
+    const without = (key: string) => ({ ...f, ...libraryChips(f).find((c) => c.key === key)!.without })
+    expect(without('tag:claude')).toEqual({ ...f, tags: ['Books/Dracula'] })
+    expect(without('state')).toEqual({ ...f, state: '' })
+    // Off the Status chip = back to active cards, the default.
+    expect(without('status')).toEqual({ ...f, status: '' })
+  })
+})
+
+describe('the list\'s small print', () => {
+  it('says what a card without a translation is: a rule by its exercises, both by their tags', () => {
+    expect(factLine(fact('f1', 'Q', { tags: ['Grammar/Tenses', 'claude'], exercises: { active: 6, flagged: 0, needsReview: 0 } }))).toBe('Grammar · 6 exercises · Tenses')
+    expect(factLine(fact('f1', 'Q', { tags: ['Concurrency'] }))).toBe('Concurrency')
+    expect(factLine(fact('f1', 'Q'))).toBe('')
+  })
+
+  it('counts the cards, "of" the total only when some are filtered out', () => {
+    expect(countLine(55, 55)).toBe('55 cards')
+    expect(countLine(1, 1)).toBe('1 card')
+    expect(countLine(12, 55)).toBe('12 of 55 cards')
+    expect(countLine(0, 1)).toBe('0 of 1 card')
   })
 })
 

@@ -1,11 +1,12 @@
 <script lang="ts">
   import { haptic } from '../lib/telegram.ts'
 
-  // One deck at a time: a compact "English 23 ▾" that opens a small menu of
-  // the decks with what each has today, the current one checked. A single
-  // deck: just its name.
+  // One deck at a time: a compact "English ▾" that opens a small menu of the
+  // decks with what each has today (`counts`) or holds (`n`), the current one
+  // checked. A single deck: just its name. `end`: it sits at the right edge,
+  // so the menu opens towards the left.
   type Option = { id: string; name: string; n?: number; counts?: { new: number; learning: number; review: number } }
-  let { options, selected, onselect, label = 'Deck' }: { options: Option[]; selected: string; onselect: (id: string) => void; label?: string } = $props()
+  let { options, selected, onselect, label = 'Deck', end = false }: { options: Option[]; selected: string; onselect: (id: string) => void; label?: string; end?: boolean } = $props()
 
   let open = $state(false)
   let root: HTMLElement | undefined = $state()
@@ -39,13 +40,12 @@
 
 {#if options.length > 1}
   <div class="dd" bind:this={root}>
-    <button class="btn-dd" class:open onclick={toggle} aria-haspopup="menu" aria-expanded={open} aria-label="{label}: {current?.name}{current?.n !== undefined ? `, ${current.n} today` : ''}">
+    <button class="btn-dd" class:open onclick={toggle} aria-haspopup="menu" aria-expanded={open} aria-label="{label}: {current?.name}">
       <span class="name">{current?.name}</span>
-      {#if current?.n !== undefined}<b>{current.n}</b>{/if}
       <svg class="chev" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
     </button>
     {#if open}
-      <div class="menu" role="menu" aria-label={label}>
+      <div class="menu" class:end role="menu" aria-label={label}>
         {#each options as d (d.id)}
           <button role="menuitemradio" aria-checked={d.id === selected} class:sel={d.id === selected} onclick={() => pick(d.id)}>
             <span class="check" aria-hidden="true">{#if d.id === selected}<svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{/if}</span>
@@ -106,14 +106,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .btn-dd b {
-    font: 600 11.5px/1.2 var(--mono);
-    padding: 2px 5px;
-    border-radius: 4px;
-    background: var(--surface-2);
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
   .chev {
     flex: none;
     fill: none;
@@ -141,6 +133,11 @@
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
     transform-origin: top left;
     animation: pop 160ms var(--ease-out);
+  }
+  .menu.end {
+    left: auto;
+    right: 0;
+    transform-origin: top right;
   }
   @keyframes pop {
     from {

@@ -4,6 +4,7 @@
   import { errorText, showToast } from '../lib/toast.svelte.ts'
   import { flushSync, onMount, untrack } from 'svelte'
   import DeckSwitcher from '../components/DeckSwitcher.svelte'
+  import FilterChips from '../components/FilterChips.svelte'
   import ExerciseCard from '../components/ExerciseCard.svelte'
   import ReviewFilterSheet from '../components/ReviewFilterSheet.svelte'
   import { filterChips } from '../lib/reviewFilter.ts'
@@ -612,15 +613,9 @@
     </div>
   </header>
   {#if chips.length}
-    <!-- Active review filter chips: shown only when the deck is narrowed. -->
-    <div class="fchips" role="group" aria-label="What is reviewed">
-      {#each chips as c (c.key)}
-        <span class="fchip">
-          <button class="body" onclick={() => (filterOpen = true)}>{c.label}</button>
-          <button class="x" onclick={() => session.setFilter(c.without)} aria-label="Remove {c.label}"><Icon name="x" size={13} stroke={2.4} /></button>
-        </span>
-      {/each}
-      {#if chips.length > 1}<button class="fchip clear" onclick={() => session.setFilter(null)}>Clear</button>{/if}
+    <!-- Shown only when the deck is narrowed. -->
+    <div class="chips-row">
+      <FilterChips {chips} label="What is reviewed" onopen={() => (filterOpen = true)} onremove={(c) => void session.setFilter(c.without)} onclear={() => void session.setFilter(null)} />
     </div>
   {/if}
   {#if filterOpen && session.deckId}
@@ -933,65 +928,10 @@
   .r {
     color: var(--c-review);
   }
-  .fchips {
+  .chips-row {
+    --bleed: 12px;
     flex: none;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior: contain;
-    touch-action: pan-x;
-    scrollbar-width: none;
-    padding: 6px 2px;
-    margin: -4px 0 4px;
-  }
-  .fchips::-webkit-scrollbar {
-    display: none;
-  }
-  .fchip {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    height: 30px;
-    border-radius: var(--radius-s);
-    color: var(--accent);
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 1px var(--accent-ring);
-    font-size: 13px;
-    font-weight: 500;
-    white-space: nowrap;
-  }
-  .fchip .body {
-    position: relative;
-    height: 100%;
-    padding: 0 4px 0 11px;
-    color: inherit;
-    font: inherit;
-  }
-  .fchip .x {
-    position: relative;
-    height: 100%;
-    padding: 0 10px 0 5px;
-    display: flex;
-    align-items: center;
-    color: inherit;
-    opacity: 0.75;
-  }
-  .fchip .x::after,
-  .fchip .body::after {
-    content: '';
-    position: absolute;
-    inset: -7px 0;
-  }
-  .fchip .x::after {
-    inset: -7px -6px;
-  }
-  .fchip.clear {
-    padding: 0 10px;
-    color: var(--muted);
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--border);
+    margin: -5px 0 3px;
   }
   .progress {
     flex: none;

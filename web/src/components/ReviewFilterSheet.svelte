@@ -2,9 +2,10 @@
   import { CEFR_LEVELS, cleanReviewFilter, type ReviewFilter } from '@recall/core'
   import { untrack } from 'svelte'
   import { api } from '../lib/app.svelte.ts'
-  import { directionName, posPlural, toggleIn, TYPE_NAMES } from '../lib/reviewFilter.ts'
+  import { directionName, posChip, toggleIn, TYPE_NAMES } from '../lib/reviewFilter.ts'
   import { errorText } from '../lib/toast.svelte.ts'
   import type { ReviewOptions } from '../lib/types.ts'
+  import ChoiceRow from './ChoiceRow.svelte'
   import Icon from './Icon.svelte'
   import Sheet from './Sheet.svelte'
   import TagTree from './TagTree.svelte'
@@ -78,15 +79,10 @@
   {/if}
   {#if options}
     {#if options.types.length > 1 || draft?.types?.length}
-      <div class="label">Cards</div>
-      <div class="chips">
-        {#each options.types as t (t.value)}
-          <button class="chip-btn" class:on={on('types', t.value)} aria-pressed={on('types', t.value)} onclick={() => (draft = toggleIn(draft, 'types', t.value))}>{TYPE_NAMES[t.value]} <b>{t.n}</b></button>
-        {/each}
-      </div>
+      <ChoiceRow label="Cards" options={options.types.map((t) => ({ ...t, label: TYPE_NAMES[t.value] }))} on={(v) => on('types', v)} onpick={(v) => (draft = toggleIn(draft, 'types', v))} />
     {/if}
     {#if options.tags.length}
-      <button type="button" class="label toggle" aria-expanded={tagsOpen} onclick={() => (tagsOpen = !tagsOpen)}>
+      <button type="button" class="toggle" aria-expanded={tagsOpen} onclick={() => (tagsOpen = !tagsOpen)}>
         <span>Tags{#if draft?.tags?.length} <b>{draft.tags.length}</b>{/if}</span>
         <span class="chev" class:on={tagsOpen}><Icon name="chevron" size={13} stroke={2.2} /></span>
       </button>
@@ -95,28 +91,18 @@
       {/if}
     {/if}
     {#if hasWords && (options.pos.length > 1 || draft?.pos?.length)}
-      <div class="label">Words: part of speech</div>
-      <div class="chips">
-        {#each options.pos as p (p.value)}
-          <button class="chip-btn" class:on={on('pos', p.value)} aria-pressed={on('pos', p.value)} onclick={() => (draft = toggleIn(draft, 'pos', p.value))}>{posPlural(p.value)} <b>{p.n}</b></button>
-        {/each}
-      </div>
+      <ChoiceRow label="Words: part of speech" options={options.pos.map((p) => ({ ...p, label: posChip(p.value) }))} on={(v) => on('pos', v)} onpick={(v) => (draft = toggleIn(draft, 'pos', v))} />
     {/if}
     {#if hasWords && (options.cefr.length || draft?.cefr?.length)}
-      <div class="label">Words: level</div>
-      <div class="chips">
-        {#each CEFR_LEVELS.filter((c) => options!.cefr.some((x) => x.value === c) || on('cefr', c)) as c (c)}
-          <button class="chip-btn" class:on={on('cefr', c)} aria-pressed={on('cefr', c)} onclick={() => (draft = toggleIn(draft, 'cefr', c))}>{c}</button>
-        {/each}
-      </div>
+      <ChoiceRow
+        label="Words: level"
+        options={CEFR_LEVELS.filter((c) => options!.cefr.some((x) => x.value === c) || on('cefr', c)).map((c) => ({ value: c, label: c }))}
+        on={(v) => on('cefr', v)}
+        onpick={(v) => (draft = toggleIn(draft, 'cefr', v))}
+      />
     {/if}
     {#if hasWords && (options.directions.length > 1 || draft?.directions?.length)}
-      <div class="label">Words: direction</div>
-      <div class="chips">
-        {#each options.directions as d (d.value)}
-          <button class="chip-btn" class:on={on('directions', d.value)} aria-pressed={on('directions', d.value)} onclick={() => (draft = toggleIn(draft, 'directions', d.value))}>{directionName(d.value, langs)}</button>
-        {/each}
-      </div>
+      <ChoiceRow label="Words: direction" options={options.directions.map((d) => ({ value: d.value, label: directionName(d.value, langs) }))} on={(v) => on('directions', v)} onpick={(v) => (draft = toggleIn(draft, 'directions', v))} />
     {/if}
     <p class="note">Picks in a row add up; tags and the rows narrow each other. Only what has cards is offered. Cards outside the filter wait and don't use the day's new cards.</p>
   {/if}
@@ -134,71 +120,32 @@
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
-  .label {
-    margin: 16px 2px 8px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--muted);
-  }
-  .label.toggle {
+  .toggle {
     display: flex;
     align-items: center;
     justify-content: space-between;
     width: 100%;
-    min-height: 32px;
-    margin: 12px 0 4px;
+    min-height: 44px;
+    margin-top: 6px;
     padding: 0 2px;
+    font-size: 13px;
+    font-weight: 600;
     text-align: left;
+    color: var(--muted);
   }
-  .label.toggle b {
+  .toggle b {
     margin-left: 4px;
     font: 600 11px/1 var(--mono);
     color: var(--accent);
     font-variant-numeric: tabular-nums;
   }
-  .label.toggle .chev {
+  .toggle .chev {
     display: inline-flex;
     color: var(--faint);
     transition: transform var(--t-fast) var(--ease-out);
   }
-  .label.toggle .chev.on {
+  .toggle .chev.on {
     transform: rotate(90deg);
-  }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .chip-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 38px;
-    padding: 0 12px;
-    border-radius: var(--radius-s);
-    border: 1px solid var(--border);
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--text);
-    background: var(--surface);
-    font-variant-numeric: tabular-nums;
-    transition:
-      background-color var(--t-fast) ease,
-      border-color var(--t-fast) ease,
-      color var(--t-fast) ease;
-  }
-  .chip-btn b {
-    font: 600 12px/1 var(--mono);
-    color: var(--faint);
-  }
-  .chip-btn.on {
-    color: var(--accent-text);
-    background: var(--accent);
-    border-color: transparent;
-  }
-  .chip-btn.on b {
-    color: inherit;
-    opacity: 0.85;
   }
   .note {
     margin: 16px 2px 0;

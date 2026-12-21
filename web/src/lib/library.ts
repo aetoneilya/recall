@@ -1,9 +1,11 @@
 // The Cards tab's list: one deck's words, questions and grammar rules,
 // searched, filtered and sorted together on the device.
-import { facetOptions, foldTagCounts, inReviewFilter, type CardFacts, type CardType, type Cefr, type Direction, type FacetItem, type PartOfSpeech, type ReviewFilter, type WordStatus } from '@recall/core'
+import { facetOptions, foldTagCounts, inReviewFilter, tagLeaf, type CardFacts, type CardType, type Cefr, type Direction, type FacetItem, type PartOfSpeech, type ReviewFilter, type WordStatus } from '@recall/core'
 import { factMatches } from './factFilter.ts'
+import { posChip } from './reviewFilter.ts'
+import { cardTags } from './tagTree.ts'
 import type { FactItem, WordItem } from './types.ts'
-import { dirState, matches, type DirState } from './wordFilter.ts'
+import { dirState, matches, STATE_NAMES, type DirState } from './wordFilter.ts'
 
 export type LibrarySort = 'recent' | 'alpha' | 'freq' | 'difficulty'
 
@@ -78,13 +80,13 @@ export function libraryRows(words: WordItem[], facts: FactItem[], deckId: string
   return out.sort(by[f.sort])
 }
 
-// What a deck has, for the type chips and the tag picker.
-// The header's "n of total": the deck's cards under the status picked alone
+// The count line's "n of total": the deck's cards under the status picked alone
 // (Dropped counts dropped ones), so the rows shown are always part of it.
 export function deckTotal(words: WordItem[], facts: FactItem[], deckId: string, status: LibraryFilter['status']): number {
   return libraryRows(words, facts, deckId, { ...emptyLibraryFilter(), status }).length
 }
 
+// What a deck has, for the type chips and the tag picker.
 export function deckContents(words: WordItem[], facts: FactItem[], deckId: string): { types: Record<CardType, number>; tags: { tag: string; n: number }[] } {
   const types: Record<CardType, number> = { word: 0, fact: 0, rule: 0 }
   const tags = new Map<string, number>()
@@ -123,3 +125,33 @@ export function libraryFacets(words: WordItem[], facts: FactItem[], deckId: stri
     states: [...states].map(([value, n]) => ({ value, n })).sort((a, b) => b.n - a.n || a.value.localeCompare(b.value)),
   }
 }
+
+// Dropped cards are hidden unless asked for; open one to restore it.
+export const STATUS_NAMES = { '': 'Active', rejected: 'Dropped', all: 'Active & dropped' } as const
+
+export interface LibraryChip {
+  key: string
+  label: string
+  // What taking it off changes.
+  without: Partial<LibraryFilter>
+}
+
+// The filter as removable chips. The type has its own row of pills and the
+// search its field, so neither is here.
+export function libraryChips(f: LibraryFilter): LibraryChip[] {
+  const out: LibraryChip[] = []
+  if (f.state) out.push({ key: 'state', label: STATE_NAMES[f.state], without: { state: '' } })
+  for (const t of f.tags) out.push({ key: `tag:${t}`, label: tagLeaf(t), without: { tags: f.tags.filter((x) => x !== t) } })
+  if (f.pos) out.push({ key: 'pos', label: posChip(f.pos), without: { pos: '' } })
+  if (f.cefr) out.push({ key: 'cefr', label: f.cefr, without: { cefr: '' } })
+  if (f.status === 'rejected' || f.status === 'all') out.push({ key: 'status', label: STATUS_NAMES[f.status], without: { status: '' } })
+  return out
+}
+
+// A question's or a rule's second line in the list: what it is and its tags.
+export function factLine(f: FactItem): string {
+  const n = f.exercises?.active ?? 0
+  return [...(factType(f) === 'rule' ? [`Grammar · ${n} exercises`] : []), ...cardTags(f.tags)].join(' · ')
+}
+
+export const countLine = (shown: number, total: number): string => `${shown === total ? '' : `${shown} of `}${total} ${total === 1 ? 'card' : 'cards'}`

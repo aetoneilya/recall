@@ -5,6 +5,7 @@ import type { CardSummary, WordItem } from './types.ts'
 // What a direction's card is to the learner right now.
 export type DirState = 'new' | 'learning' | 'known' | 'fading' | 'suspended' | 'off'
 export const DIR_STATES: readonly DirState[] = ['new', 'learning', 'known', 'fading', 'suspended']
+export const STATE_NAMES: Record<DirState, string> = { new: 'New', learning: 'Learning', known: 'Known', fading: 'Fading', suspended: 'Suspended', off: 'Off' }
 
 // Known = review state with retrievability ≥ 0.9, as on the server.
 export function dirState(c: CardSummary | null | undefined): DirState | null {

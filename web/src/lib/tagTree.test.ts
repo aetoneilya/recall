@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filterTree, tagLabel, tagState, tagTree, toggleTag } from './tagTree.ts'
+import { cardTags, filterTree, tagState, tagTree, toggleTag } from './tagTree.ts'
 
 const tags = [
   { value: 'Grammar/Articles & nouns', n: 4 },
@@ -51,10 +51,9 @@ describe('tag tree', () => {
     expect(filterTree(t, '')).toBe(t)
   })
 
-  it('labels a card tag by its leaf with a quiet parent', () => {
-    expect(tagLabel('Grammar/Articles & nouns')).toEqual({ parent: 'Grammar', leaf: 'Articles & nouns' })
-    expect(tagLabel('a/b/c')).toEqual({ parent: 'a › b', leaf: 'c' })
-    expect(tagLabel('claude')).toEqual({ parent: null, leaf: 'claude' })
+  it('shows a card tags by their last parts, without the one for filtering', () => {
+    expect(cardTags(['Grammar/Articles & nouns', 'a/b/c', 'claude', 'Irregular verbs'])).toEqual(['Articles & nouns', 'c', 'Irregular verbs'])
+    expect(cardTags(['claude'])).toEqual([])
   })
 
   it('folds case-only duplicates into one canonical node', () => {

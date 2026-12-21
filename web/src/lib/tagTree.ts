@@ -77,8 +77,6 @@ export function filterTree(roots: TagNode[], q: string): TagNode[] {
   return roots.map(keep).filter((x): x is TagNode => !!x)
 }
 
-// For a card: the leaf, with its parent path quieter ("Grammar › Articles & nouns").
-export function tagLabel(tag: string): { parent: string | null; leaf: string } {
-  const parents = tagAncestors(tag)
-  return { parent: parents.length ? parents.at(-1)!.split('/').join(' › ') : null, leaf: tagLeaf(tag) }
-}
+// A card's tags where there is little room: each by its last part. `claude`
+// is for filtering only, so it isn't shown.
+export const cardTags = (tags: readonly string[]): string[] => tags.filter((t) => t !== 'claude').map(tagLeaf)

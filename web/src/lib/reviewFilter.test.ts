@@ -37,7 +37,7 @@ describe('filter chips', () => {
   it('lists each active value, removable on its own', () => {
     const f = { types: ['word' as const], tags: ['Grammar/Articles & nouns'], pos: ['phrasal_verb' as const], cefr: ['B2' as const, 'C1' as const, 'C2' as const], directions: ['reverse' as const] }
     const chips = filterChips(f)
-    expect(chips.map((c) => c.label)).toEqual(['Words', 'Grammar › Articles & nouns', 'Phrasal verb', 'B2+', 'RU → EN'])
+    expect(chips.map((c) => c.label)).toEqual(['Words', 'Articles & nouns', 'Phrasal verbs', 'B2+', 'RU → EN'])
     expect(chips[1]!.without).toEqual({ types: ['word'], pos: ['phrasal_verb'], cefr: ['B2', 'C1', 'C2'], directions: ['reverse'] })
     expect(chips[3]!.without?.cefr).toBeUndefined()
     expect(filterChips({ cefr: ['C1', 'B1'] }).map((c) => c.label)).toEqual(['B1, C1'])

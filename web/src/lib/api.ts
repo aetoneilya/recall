@@ -187,6 +187,20 @@ export function createApi(opts: ApiOptions = {}) {
     // Adds the pack's missing cards; the updated list comes back.
     addPack: (id: string, deckId?: string) => post<{ added: number; alreadyAdded: number; duplicates: number; packs: PackInfo[] }>(`/api/packs/${enc(id)}`, deckId ? { deckId } : {}),
 
+    // A word said aloud (audio/wav). Not through request(): the body is
+    // binary, and a failure is nobody's news — the device's voice steps in.
+    speech: async (text: string, lang: string, ipa: string | null): Promise<ArrayBuffer> => {
+      const initData = opts.initData?.()
+      const res = await doFetch(`${base}/api/speech`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(initData ? { 'X-Telegram-Init-Data': initData } : {}) },
+        body: JSON.stringify({ text, lang, ipa }),
+        credentials: 'same-origin',
+      })
+      if (!res.ok) throw new HttpError(res.status, 'no speech')
+      return res.arrayBuffer()
+    },
+
     fact: (id: string) => get<FactDetail>(`/api/facts/${enc(id)}`),
     exercises: async (factId: string) => list<ExerciseInfo>(await get<unknown>(`/api/facts/${enc(factId)}/exercises`), 'exercises'),
     addExercises: (factId: string, items: ExerciseInput[]) =>

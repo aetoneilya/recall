@@ -23,7 +23,8 @@
   import { defaultThreshold, dirOf, dominantAxis, swipe, type SwipeDir } from '../lib/swipe.ts'
   import { BUTTON_SPEED, canArm, dragRise, dragScale, nextArmedDir, nextPose, PEEK_HOLD_MS, PEEK_SAFE_MS, peekReveals, plan, reducedMotion, releaseDir, releaseOutcome, snapMs, THROW_EASE, tilt, tiltOrigin } from '../lib/throw.ts'
   import { shortcutsOff } from '../lib/keys.ts'
-  import { loadSpeakOnReveal, speak, stopSpeaking } from '../lib/speech.ts'
+  import { prepareToSay, say, stopSaying } from '../lib/say.ts'
+  import { loadSpeakOnReveal } from '../lib/speech.ts'
   import { haptic } from '../lib/telegram.ts'
 
   const c = $derived(counts(session.queue))
@@ -446,11 +447,15 @@
   const speakOnReveal = loadSpeakOnReveal()
   function sayWord() {
     if (item?.kind !== 'word' || (item.card.direction === 'reverse' && !session.revealed)) return
-    speak(item.word.term, langs[0])
+    say({ term: item.word.term, lang: langs[0], ipa: item.word.ipa })
   }
   $effect(() => {
     void cardKey
-    return stopSpeaking
+    return stopSaying
+  })
+  // It will be said on reveal: fetched while the question is read.
+  $effect(() => {
+    if (speakOnReveal && item?.kind === 'word') prepareToSay({ term: item.word.term, lang: langs[0], ipa: item.word.ipa })
   })
 
   // A press on a hidden card revealed it (past the slop, or held).

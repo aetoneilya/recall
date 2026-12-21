@@ -89,7 +89,7 @@
       <span class="slash">/</span>
       <input class="ipa" aria-label="Pronunciation" bind:value={form.ipa} maxlength="200" placeholder="optional" lang={target} autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
       <span class="slash">/</span>
-      {#if form.term || say}<span class="say"><SpeakButton term={form.term || say} lang={target} /></span>{/if}
+      {#if form.term || say}<span class="say"><SpeakButton term={form.term || say} lang={target} ipa={form.ipa.trim() || null} /></span>{/if}
     </span>
   </div>
 

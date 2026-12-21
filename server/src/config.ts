@@ -29,6 +29,13 @@ export interface Config {
   openaiModel: string
   // OpenAI calls per user per study day: ✨ autofill, words added through the bot, word extraction, write grading, exercise top-ups.
   autofillDailyLimit: number
+  // Words said aloud (Realtime API).
+  openaiSpeechModel: string
+  openaiVoice: string
+  // New words said per user per study day; ones already kept are free.
+  speechDailyLimit: number
+  // Where the sounds are kept; safe to delete, they are made again.
+  speechDir: string
   // FSRS weights are trained on a user's history once they have this many usable reviews.
   fsrsMinReviews: number
 }
@@ -74,6 +81,10 @@ export function loadConfig(env: Env = process.env, argv: string[] = process.argv
     openaiApiKey: env.OPENAI_API_KEY || env.OPENAI_TOKEN || null,
     openaiModel: env.OPENAI_MODEL || 'gpt-5.4-mini',
     autofillDailyLimit: int(env.AUTOFILL_DAILY_LIMIT, 200, 'AUTOFILL_DAILY_LIMIT'),
+    openaiSpeechModel: env.OPENAI_SPEECH_MODEL || 'gpt-realtime-2.1-mini',
+    openaiVoice: env.OPENAI_VOICE || 'marin',
+    speechDailyLimit: int(env.SPEECH_DAILY_LIMIT, 300, 'SPEECH_DAILY_LIMIT'),
+    speechDir: env.SPEECH_DIR || path.join(path.dirname(dbPath), 'speech'),
     fsrsMinReviews: Math.max(1, int(env.FSRS_MIN_REVIEWS, 1000, 'FSRS_MIN_REVIEWS')),
   }
 }

@@ -45,6 +45,8 @@ export interface Me {
   fsrs?: FsrsParams
   // Written exercises can be graded here (OpenAI is configured).
   grading?: boolean
+  // Words can be said by an OpenAI voice here.
+  speech?: boolean
   // Built-in offline EN↔RU dictionary is loaded on this server.
   dictionary?: boolean
   weeklyReport?: boolean

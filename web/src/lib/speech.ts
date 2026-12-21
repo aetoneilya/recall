@@ -1,6 +1,6 @@
-// Words said aloud by the device's own voices (speechSynthesis): no network,
-// no dependency, works offline. Where it's missing (Android's WebView, so
-// Telegram there) nothing offers it.
+// The device's own voices (speechSynthesis): no network, works offline.
+// Missing in some browsers (Android's WebView, so Telegram there). What the
+// app says goes through lib/voice.ts, which falls back to this.
 
 export type Voice = Pick<SpeechSynthesisVoice, 'lang' | 'localService' | 'default' | 'name'>
 

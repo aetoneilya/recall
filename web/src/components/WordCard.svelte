@@ -5,7 +5,7 @@
   import CardTags from './CardTags.svelte'
   import CardActions from './CardActions.svelte'
   import SpeakButton from './SpeakButton.svelte'
-  import { canSpeak } from '../lib/speech.ts'
+  import { canSay } from '../lib/say.ts'
 
   // One review card, faces from core.wordFace(). `typed` / `check`: the
   // learner's typed answer and its verdict, shown above the answer.
@@ -79,9 +79,9 @@
     {#if forward}
       <div class="front">
         <h2 class="term" lang={target}>{f.front.term}</h2>
-        {#if f.front.ipa || f.front.posLabel || canSpeak()}
+        {#if f.front.ipa || f.front.posLabel || canSay()}
           <p class="sub">
-            <SpeakButton term={item.word.term} lang={target} />
+            <SpeakButton term={item.word.term} lang={target} ipa={item.word.ipa} />
             {#if f.front.ipa}<span class="ipa" lang={target}>{ipa(f.front.ipa)}</span>{/if}
             {#if f.front.posLabel}<span class="pos">{f.front.posLabel}</span>{/if}
           </p>
@@ -125,9 +125,9 @@
           {#if f.back.example}{@render example(f.back.example, f.back.exampleTranslation)}{/if}
         {:else}
           <h2 class="term back" lang={target}>{f.back.term}</h2>
-          {#if f.back.ipa || canSpeak()}
+          {#if f.back.ipa || canSay()}
             <p class="sub">
-              <SpeakButton term={item.word.term} lang={target} />
+              <SpeakButton term={item.word.term} lang={target} ipa={item.word.ipa} />
               {#if f.back.ipa}<span class="ipa" lang={target}>{ipa(f.back.ipa)}</span>{/if}
             </p>
           {/if}

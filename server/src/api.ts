@@ -21,6 +21,7 @@ import {
   searchWords, setSuspended, setWordStatus, setWordSuspended, syncFreqRanks, TYPE_ANSWERS, updateDeck, updateWord, withCards, WORD_SORTS,
   type TypeAnswer, type WordRow, type WordSort,
 } from './repo.ts'
+import { speech, speechAvailable, SPEECH_TEXT_MAX } from './speech.ts'
 import { addExtraNew, applyReviews, buildQueue, decksWithCounts, factLogs, reviewOptions, stats, studyDay, undoReview, wordLogs } from './study.ts'
 import { retagDeck } from './tags.ts'
 import { createApiToken, deleteApiToken, listApiTokens } from './tokens.ts'
@@ -117,6 +118,7 @@ const ExercisesBody = z.object({ items: z.array(z.object(ExerciseFields).strict(
 const ExercisePatchBody = z.object({ ...ExerciseFields, status: z.enum(['active', 'flagged']), needsReview: z.boolean() }).partial().strict()
 const ExtraNewBody = z.object({ n: z.number().int().min(1).max(100).optional() }).strict()
 const GradeBody = z.object({ text: z.string().min(1).max(GRADE_TEXT_MAX) }).strict()
+const SpeechBody = z.object({ text: z.string().min(1).max(SPEECH_TEXT_MAX), lang: z.string().max(3), ipa: z.string().max(200).nullable().optional() }).strict()
 const AutofillBody = z.object({ deckId: z.string().optional(), term: z.string().min(1).max(200), hint: z.string().max(300).optional() })
 const AnswersBody = z.object({ answers: z.array(z.object({ id: z.string(), known: z.boolean() })).max(1000) })
 const time = z.string().refine(isTime, 'must be HH:MM (24 h)')
@@ -206,6 +208,8 @@ export function apiRouter(ctx: AppContext, limiter: LoginLimiter, nonceLimiter =
       fsrs: fsrsInfo(ctx, u),
       // Write items can be graded here (OpenAI is configured); else the app skips them.
       grading: gradingAvailable(ctx),
+      // Words can be said by an OpenAI voice here; else the app uses the device's.
+      speech: speechAvailable(ctx),
       dictionary: !!lexiconOf(ctx).dictionary(),
       // false: a new account, the app shows the first-run wizard (then the gesture coach once).
       onboarded: u.onboarded,
@@ -547,6 +551,13 @@ export function apiRouter(ctx: AppContext, limiter: LoginLimiter, nonceLimiter =
   r.post('/words/autofill', async (req, res) => {
     const b = parse(AutofillBody, req.body)
     res.json(await autofill(ctx, user(req), deckFor(req, b.deckId), b))
+  })
+
+  // A word said aloud: audio/wav. POST, as a new one is paid for.
+  r.post('/speech', async (req, res) => {
+    const audio = await speech(ctx, user(req), parse(SpeechBody, req.body))
+    res.setHeader('Cache-Control', 'no-store')
+    res.type('audio/wav').send(audio)
   })
 
   r.get('/words/:id', (req, res) => {

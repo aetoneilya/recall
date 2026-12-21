@@ -310,6 +310,8 @@ export const MIGRATIONS: Migration[] = [
   UPDATE users SET onboarded = 1, coach_seen = 1
     WHERE EXISTS (SELECT 1 FROM words WHERE words.user_id = users.id) OR EXISTS (SELECT 1 FROM facts WHERE facts.user_id = users.id);
   `,
+  // v12: words said by OpenAI, counted apart from the other calls.
+  `ALTER TABLE autofill_usage ADD COLUMN speech INTEGER NOT NULL DEFAULT 0`,
 ]
 
 function plainDecks(db: Db) {

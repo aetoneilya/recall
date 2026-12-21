@@ -52,7 +52,7 @@ export function makeCtx(env: Record<string, string> = {}, at = '2026-10-21T09:00
   const clock = { t: new Date(at) }
   const db = openDb(':memory:', migrationEnv(cfg))
   const user = ensureUser(db, cfg, TEST_TELEGRAM_ID, clock.t, 'Tester')
-  return { db, cfg, now: () => clock.t, clock, telegram: { botUsername: null }, user, lexicon: testLexicon(), autofill }
+  return { db, cfg, now: () => clock.t, clock, telegram: { botUsername: null }, user, lexicon: testLexicon(), autofill, speech: null }
 }
 
 export interface AddWord extends Partial<WordInput> {

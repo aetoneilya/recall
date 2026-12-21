@@ -23,7 +23,8 @@
   } from '../lib/theme.ts'
   import { errorText, showToast } from '../lib/toast.svelte.ts'
   import type { ApiToken, AuthVia, DeckPatch, DeckWithCounts, Me, NewToken, PackInfo, TypeAnswer } from '../lib/types.ts'
-  import { canSpeak, loadSpeakOnReveal, saveSpeakOnReveal, speak } from '../lib/speech.ts'
+  import { canSay, say } from '../lib/say.ts'
+  import { loadSpeakOnReveal, saveSpeakOnReveal } from '../lib/speech.ts'
   import { LEVEL_NAMES, type Level } from '../lib/onboarding.svelte.ts'
 
   // The review screen's cached copy paints the study settings at once (and
@@ -281,7 +282,7 @@
   function setSpeakOnReveal(on: boolean) {
     speakOnReveal = on
     saveSpeakOnReveal(on)
-    if (on) speak('Mnemosyne', 'en')
+    if (on) say({ term: 'to remember', lang: 'en' })
   }
 
   const lastSync = $derived(status.lastSync ? new Date(status.lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'not yet')
@@ -649,11 +650,11 @@
     {/if}
   {/if}
 
-  {#if canSpeak()}
+  {#if canSay()}
     <div class="section-label">Sound</div>
     <div class="group">
       <label class="row">
-        <span class="grow">Say the word on reveal <span class="sub">On this device, with its own voice</span></span>
+        <span class="grow">Say the word on reveal <span class="sub">{me?.speech ? "An AI voice from OpenAI, not a person; offline, the device's own" : "With the device's own voice"}</span></span>
         <input type="checkbox" class="switch" checked={speakOnReveal} onchange={(e) => setSpeakOnReveal(e.currentTarget.checked)} />
       </label>
     </div>

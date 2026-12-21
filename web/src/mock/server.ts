@@ -1255,6 +1255,8 @@ function me(now: Date) {
     weeklyReportTime: settings.weeklyReportTime,
     // Written exercises are graded by a fake grader here (off with ?mock=noautofill).
     grading: mockControl.autofill,
+    // No sounds here: the device's voice.
+    speech: false,
     dictionary: true,
     onboarded: settings.onboarded,
     coachSeen: settings.coachSeen,

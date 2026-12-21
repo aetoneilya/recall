@@ -2,7 +2,7 @@
 // get onboarded / coach_seen, set for everyone who already has cards.
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
-import { migrate, MIGRATIONS, schemaVersion, type Db } from '../src/db.ts'
+import { migrate, schemaVersion, type Db } from '../src/db.ts'
 import { getUser } from '../src/users.ts'
 import { listen, makeCtx, send } from './helpers.ts'
 
@@ -36,7 +36,6 @@ describe('migration to v11', () => {
     const before = JSON.parse(JSON.stringify(db.prepare('SELECT * FROM users ORDER BY rowid').all()))
     migrate(db, ENV, 11)
     expect(schemaVersion(db)).toBe(11)
-    expect(MIGRATIONS.length).toBe(11)
     db.exec('PRAGMA foreign_keys = ON')
     expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([])
     const after = db.prepare('SELECT id, onboarded, coach_seen FROM users ORDER BY rowid').all()

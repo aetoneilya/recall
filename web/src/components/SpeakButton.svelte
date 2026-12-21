@@ -1,18 +1,18 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
-  import { canSpeak, speak } from '../lib/speech.ts'
+  import { canSay, say as sayAloud } from '../lib/say.ts'
 
   // Says a word aloud. Nothing at all where the device can't.
-  let { term, lang = 'en' }: { term: string; lang?: string } = $props()
+  let { term, lang = 'en', ipa = null }: { term: string; lang?: string; ipa?: string | null } = $props()
 
-  const available = canSpeak()
+  const available = $derived(canSay())
 
   // The card around it flips on a tap, and a typed answer's field keeps the
   // keyboard: neither should notice this one.
   function say(e: Event) {
     e.stopPropagation()
     e.preventDefault()
-    speak(term, lang)
+    sayAloud({ term, lang, ipa })
   }
 </script>
 

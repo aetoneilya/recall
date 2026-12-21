@@ -12,6 +12,7 @@
   import Icon from '../components/Icon.svelte'
   import RatingBar from '../components/RatingBar.svelte'
   import Summary from '../components/Summary.svelte'
+  import SwipeHint from '../components/SwipeHint.svelte'
   import SyncPill from '../components/SyncPill.svelte'
   import WordCard from '../components/WordCard.svelte'
   import { openAdd } from '../lib/add.ts'
@@ -23,7 +24,7 @@
   import { session, type ExerciseProgress } from '../lib/review.svelte.ts'
   import { navigate } from '../lib/router.svelte.ts'
   import { defaultThreshold, dirOf, dominantAxis, swipe, type SwipeDir } from '../lib/swipe.ts'
-  import { BUTTON_SPEED, canArm, dragRise, dragScale, nextArmedDir, nextPose, PEEK_HOLD_MS, PEEK_SAFE_MS, peekReveals, plan, reducedMotion, releaseDir, releaseOutcome, snapMs, THROW_EASE, tilt, tiltOrigin } from '../lib/throw.ts'
+  import { BUTTON_SPEED, canArm, dragRise, dragScale, ghostOf, nextArmedDir, nextPose, PEEK_HOLD_MS, PEEK_SAFE_MS, peekReveals, plan, reducedMotion, releaseDir, releaseOutcome, snapMs, THROW_EASE, tilt, tiltOrigin } from '../lib/throw.ts'
   import { shortcutsOff } from '../lib/keys.ts'
   import { prepareToSay, say, stopSaying } from '../lib/say.ts'
   import { loadSpeakOnReveal } from '../lib/speech.ts'
@@ -44,7 +45,7 @@
   // gesture; down is "drop it", up is "too easy".
   const byDir: Record<SwipeDir, Rating> = { right: 3, left: 2, down: 1, up: 4 }
   const names: Record<Rating, string> = { 1: 'Again', 2: 'Hard', 3: 'Good', 4: 'Easy' }
-  const tone: Record<Rating, string> = { 1: 'again', 2: 'hard', 3: 'good', 4: 'easy' }
+  const tone = { 1: 'again', 2: 'hard', 3: 'good', 4: 'easy' } as const
 
   const deck = $derived(item ? session.deckOf(item) : undefined)
   const langs = $derived<[string, string]>([deck?.targetLang ?? 'en', deck?.nativeLang ?? 'ru'])
@@ -390,14 +391,8 @@
   function throwCard(d: SwipeDir, v: number, at: { x: number; y: number; rotate: number }, r: Rating, button: boolean) {
     const el = wrap
     if (el && stageEl) {
-      const ghost = el.cloneNode(true) as HTMLElement
-      ghost.classList.remove('dragging', 'snapping', 'pressed')
-      ghost.classList.add('ghost')
-      ghost.setAttribute('aria-hidden', 'true')
-      ghost.removeAttribute('role')
-      ghost.inert = true
+      const ghost = ghostOf(el, stageEl)
       ghost.style.transformOrigin = origin
-      stageEl.appendChild(ghost)
       el.style.visibility = 'hidden'
       const start = `translate3d(${at.x}px, ${at.y}px, 0) rotate(${at.rotate}deg) scale(${scale})`
       let anim: Animation
@@ -520,15 +515,17 @@
   // The next card eases up with the drag; one style on one element.
   const np = $derived(nextPose(dragging ? pull : 0, reduced))
 
-  function onSwipeStart(_fx: number, fy: number) {
+  function onSwipeStart(_fx: number, fy: number, onButton: boolean) {
     // The coach goes with the first touch; the gesture carries on (it never blocks it).
     coach.dismiss()
     grabbedLow = fy >= 0.5
-    pressed = true
+    // On a button (the word aloud, Note) the press is the button's until it
+    // turns into a drag: no lift, and holding it doesn't show the answer.
+    pressed = !onButton
     // The preview underneath is worked out for this moment.
     session.tick()
     clearTimeout(holdTimer)
-    if (peekable && !session.revealed) holdTimer = setTimeout(peekNow, PEEK_HOLD_MS)
+    if (peekable && !session.revealed && !onButton) holdTimer = setTimeout(peekNow, PEEK_HOLD_MS)
     // Caught mid snap-back: continue from where the card is.
     if (snapping && wrap) {
       const m = new DOMMatrix(getComputedStyle(wrap).transform)
@@ -537,6 +534,7 @@
   }
 
   function onSwipeMove(x: number, y: number) {
+    peekNow()
     dragging = true
     snapping = 0
     dx = base.x + x
@@ -551,7 +549,7 @@
 
   // Every move from the press counts for the peek's slop, inside the swipe's.
   function onSwipeRaw(x: number, y: number) {
-    if (!session.revealed && peekable && peekReveals(Math.hypot(x, y), 0)) peekNow()
+    if (pressed && !session.revealed && peekable && peekReveals(Math.hypot(x, y), 0)) peekNow()
   }
 
   // Let go without a drag: the lift settles back.
@@ -731,11 +729,7 @@
             <WordCard {item} revealed={session.revealed} typed={answer} {check} {langs} onedit={() => navigate(`/word/${item.word.id}?from=/`)} ondrop={drop} />
           {/if}
           {#if dir && lean && intervals && armReady}
-            <div class="wash {dir} {tone[lean]}" style="opacity: {pull * 0.6}"></div>
-            <div class="swipe-hint {dir} {tone[lean]}" class:armed={!!armed} style="opacity: {0.35 + pull * 0.65}; --pull: {pull}">
-              <span class="what"><b>{names[lean]}</b> {intervals[lean]}</span>
-              <span class="track"><span></span></span>
-            </div>
+            <SwipeHint {dir} tone={tone[lean]} name={names[lean]} note={intervals[lean]} {pull} armed={!!armed} />
           {/if}
           {#if session.revealed && hintsLeft > 0 && !dragging}
             <div class="legend" aria-hidden="true">
@@ -1088,121 +1082,15 @@
     transform: translate3d(0, 10px, 0) scale(0.94);
     animation: fade-in var(--t-fast) ease;
   }
-  .wash,
-  .swipe-hint {
-    transition: opacity 120ms ease;
-  }
   @media (prefers-reduced-motion: reduce) {
+    /* In place under the leaving copy already: a fade would show the card
+       below it. */
     .card-wrap {
-      animation: fade-in 150ms ease;
+      animation: none;
     }
     .card-wrap.snapping {
       transition: transform 120ms linear;
     }
-  }
-
-  /* Swipe feedback: a wash of the rating's colour from the edge the card
-     leaves by, and the rating that will fire with its interval. */
-  .again {
-    --c: var(--again);
-    --cb: var(--again-bg);
-  }
-  .hard {
-    --c: var(--hard);
-    --cb: var(--hard-bg);
-  }
-  .good {
-    --c: var(--good);
-    --cb: var(--good-bg);
-  }
-  .easy {
-    --c: var(--easy);
-    --cb: var(--easy-bg);
-  }
-  .wash {
-    position: absolute;
-    inset: 0;
-    border-radius: var(--radius);
-    pointer-events: none;
-  }
-  .wash.right {
-    background: linear-gradient(to right, var(--cb), transparent 75%);
-  }
-  .wash.left {
-    background: linear-gradient(to left, var(--cb), transparent 75%);
-  }
-  .wash.down {
-    background: linear-gradient(to bottom, var(--cb), transparent 70%);
-  }
-  .wash.up {
-    background: linear-gradient(to top, var(--cb), transparent 70%);
-  }
-  .swipe-hint {
-    position: absolute;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 5px;
-    padding: 8px 14px 9px;
-    border-radius: var(--radius-btn);
-    color: var(--c);
-    background: var(--cb);
-    border: 1px solid color-mix(in srgb, var(--c) 28%, transparent);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-    pointer-events: none;
-    white-space: nowrap;
-    transform: scale(calc(0.9 + var(--pull) * 0.1));
-    transition: transform var(--t-fast) var(--ease-out);
-  }
-  .swipe-hint.armed {
-    transform: scale(1.08);
-  }
-  .swipe-hint.right {
-    top: 16px;
-    left: 16px;
-    transform-origin: left top;
-  }
-  .swipe-hint.left {
-    top: 16px;
-    right: 16px;
-    transform-origin: right top;
-  }
-  .swipe-hint.down {
-    top: 16px;
-    left: 50%;
-    translate: -50% 0;
-    transform-origin: center top;
-  }
-  .swipe-hint.up {
-    bottom: 16px;
-    left: 50%;
-    translate: -50% 0;
-    transform-origin: center bottom;
-  }
-  .what {
-    font-size: 14px;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-  }
-  .what b {
-    font-size: 16px;
-    font-weight: 650;
-    margin-right: 4px;
-  }
-  /* Fills to the commit threshold. */
-  .track {
-    width: 100%;
-    height: 3px;
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--c) 22%, transparent);
-    overflow: hidden;
-  }
-  .track span {
-    display: block;
-    height: 100%;
-    background: var(--c);
-    transform-origin: left;
-    transform: scaleX(var(--pull));
   }
 
   /* The gesture coach: a quiet scrim over the card, no touches taken. */

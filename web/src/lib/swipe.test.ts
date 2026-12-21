@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createTracker, defaultThreshold, dirOf, dominantAxis, pastSlop, release, SETTLE_MS, SLOP, verticalAllowed, type ScrollState } from './swipe.ts'
+import { createTracker, defaultThreshold, dirOf, dominantAxis, pastSlop, pressOn, release, SETTLE_MS, SLOP, verticalAllowed, type ScrollState } from './swipe.ts'
 
 const fits: ScrollState = { top: 0, height: 400, client: 500, idle: Infinity }
 const atTop: ScrollState = { top: 0, height: 1200, client: 500, idle: Infinity }
@@ -36,6 +36,27 @@ describe('slop and dominant axis', () => {
     expect(dominantAxis(-6, 14)).toBe('y')
     expect(dominantAxis(13, -13)).toBe('x')
     expect([dirOf(30, 10), dirOf(-30, 10), dirOf(10, 30), dirOf(10, -30)]).toEqual(['right', 'left', 'down', 'up'])
+  })
+})
+
+describe('pressOn', () => {
+  // A minimal stand-in: `closest` finds the box when a selector in the list names it.
+  const on = (name: string | null, box = { scrollWidth: 300, clientWidth: 300 }) =>
+    ({ closest: (sel: string) => (name && sel.split(', ').includes(name) ? box : null) }) as unknown as Element
+
+  it('takes a drag from a button, which keeps its tap', () => {
+    expect(pressOn(on(null))).toBe('card')
+    expect(pressOn(on('button'))).toBe('button')
+  })
+
+  it('leaves fields, links and an open menu alone', () => {
+    for (const x of ['input', 'textarea', 'a', '[role="menu"]']) expect(pressOn(on(x))).toBeNull()
+  })
+
+  it('leaves code to scroll sideways only when it is wider than the card', () => {
+    expect(pressOn(on('pre'))).toBe('card')
+    expect(pressOn(on('pre', { scrollWidth: 480, clientWidth: 300 }))).toBeNull()
+    expect(pressOn(on('.table-wrap', { scrollWidth: 480, clientWidth: 300 }))).toBeNull()
   })
 })
 

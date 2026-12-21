@@ -76,6 +76,19 @@ export function plan(dir: SwipeDir, at: { x: number; y: number; rotate: number }
 
 export const reducedMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
+// What flies off is a still copy of the card (styled as `.ghost` by its
+// screen): the next one is in place from the first frame.
+export function ghostOf(card: HTMLElement, stage: HTMLElement): HTMLElement {
+  const ghost = card.cloneNode(true) as HTMLElement
+  ghost.classList.remove('dragging', 'snapping', 'pressed')
+  ghost.classList.add('ghost')
+  ghost.setAttribute('aria-hidden', 'true')
+  ghost.removeAttribute('role')
+  ghost.inert = true
+  stage.appendChild(ghost)
+  return ghost
+}
+
 // ---------- press, peek and the next card ----------
 
 // Pressed and held, the card lifts: scale 1.02, 2px up (120ms in, 160ms back).

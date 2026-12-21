@@ -4,6 +4,7 @@
   import FactCard from '../components/FactCard.svelte'
   import Header from '../components/Header.svelte'
   import Icon from '../components/Icon.svelte'
+  import SwipeHint from '../components/SwipeHint.svelte'
   import WordCard from '../components/WordCard.svelte'
   import { api, flushNow } from '../lib/app.svelte.ts'
   import { practiceStep } from '../lib/queue.ts'
@@ -12,7 +13,9 @@
   import { shortcutsOff } from '../lib/keys.ts'
   import { prepareToSay, say, stopSaying } from '../lib/say.ts'
   import { loadSpeakOnReveal } from '../lib/speech.ts'
+  import { defaultThreshold, dirOf, dominantAxis, swipe, type SwipeDir } from '../lib/swipe.ts'
   import { haptic } from '../lib/telegram.ts'
+  import { ghostOf, nextArmedDir, PEEK_SAFE_MS, plan, reducedMotion, releaseDir, THROW_EASE, tilt, tiltOrigin } from '../lib/throw.ts'
   import { errorText } from '../lib/toast.svelte.ts'
 
   // A practice run (`#/practice?deck=` or `?fact=`): the same cards as a
@@ -51,6 +54,8 @@
   void load()
 
   const item = $derived(queue[0] ?? null)
+  // Whatever the answer, this one follows: it lies under the top card.
+  const next = $derived(queue[1] ?? null)
   const exercises = $derived(item?.kind === 'fact' && (item.exercises?.length ?? 0) >= 1 ? item.exercises! : null)
   const deck = $derived(item ? session.decks[item.kind === 'word' ? item.word.deckId : item.fact.deckId] : undefined)
   const langs = $derived<[string, string]>([deck?.targetLang ?? 'en', deck?.nativeLang ?? 'ru'])
@@ -135,13 +140,71 @@
     if (!queue.length) haptic.notify('success')
   }
 
+  // Swipes as in a review, with two answers: right or up is Got it, left or
+  // down Again. A drag opens a closed card, and rates once the answer has been
+  // there to read.
+  const good = (d: SwipeDir) => d === 'right' || d === 'up'
+  let stage: HTMLElement | undefined = $state()
+  let wrap: HTMLElement | undefined = $state()
+  let width = $state(0)
+  let height = $state(0)
+  let dx = $state(0)
+  let dy = $state(0)
+  let grabbedLow = $state(true)
+  let dragging = $state(false)
+  let armed = $state<SwipeDir | null>(null)
+  let ready = $state(false)
+  $effect(() => {
+    if (!revealed) return
+    const t = setTimeout(() => (ready = true), PEEK_SAFE_MS)
+    return () => {
+      clearTimeout(t)
+      ready = false
+    }
+  })
+  const axis = $derived(dominantAxis(dx, dy))
+  const far = $derived(Math.abs(axis === 'y' ? dy : dx))
+  const pull = $derived(Math.min(1, far / defaultThreshold(axis, width, height)))
+  const dir = $derived(ready && far >= 16 ? dirOf(dx, dy) : null)
+  const pose = $derived(`translate3d(${dx}px, ${dy}px, 0) rotate(${tilt(dx, grabbedLow)}deg)`)
+
+  function onmove(x: number, y: number) {
+    reveal()
+    dragging = true
+    dx = x
+    dy = y
+    const on = ready ? nextArmedDir(armed, dirOf(x, y), axis === 'y' ? y : x, defaultThreshold(axis, width, height)) : null
+    if (on && on !== armed) haptic.select()
+    armed = on
+  }
+
+  function onend(tracked: SwipeDir | null, _x: number, _y: number, v: number) {
+    const d = ready ? releaseDir(tracked, armed) : null
+    if (d) fly(d, v)
+    dragging = false
+    armed = null
+    dx = dy = 0
+    if (d) rate(good(d))
+  }
+
+  function fly(d: SwipeDir, v: number) {
+    if (!wrap || !stage) return
+    const ghost = ghostOf(wrap, stage)
+    const p = plan(d, { x: dx, y: dy, rotate: tilt(dx, grabbedLow) }, v, { width, height })
+    const anim = reducedMotion()
+      ? ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' })
+      : ghost.animate([{ transform: pose }, { transform: `translate3d(${p.x}px, ${p.y}px, 0) rotate(${p.rotate}deg) scale(${p.scale})` }], { duration: p.ms, easing: THROW_EASE, fill: 'forwards' })
+    anim.finished.then(() => ghost.remove(), () => ghost.remove())
+  }
+
   function onKey(e: KeyboardEvent) {
     if (shortcutsOff(e)) return
     if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault()
       if (!revealed) reveal()
       else rate(true)
-    } else if (revealed && (e.key === '1' || e.key === '3')) rate(e.key === '3')
+    } else if (revealed && ['1', 'ArrowLeft'].includes(e.key)) rate(false)
+    else if (revealed && ['3', 'ArrowRight'].includes(e.key)) rate(true)
     else if (!revealed && exItem && isTapType(exItem.type) && ['1', '2', '3', '4'].includes(e.key)) {
       const o = exItem.options?.[Number(e.key) - 1]
       if (o) choose(o)
@@ -157,7 +220,7 @@
     <p class="marker"><Icon name="refresh" size={14} stroke={2} /> Doesn't change the schedule</p>
   </div>
 
-  <div class="stage">
+  <div class="stage" bind:this={stage} bind:clientWidth={width} bind:clientHeight={height}>
     {#if error}
       <div class="empty">
         <Icon name="offline" size={40} stroke={1.4} />
@@ -167,14 +230,46 @@
     {:else if !loaded}
       <div class="skel card-skel" aria-label="Loading"></div>
     {:else if item}
+      {#if next}
+        <div class="next-card" aria-hidden="true" inert>
+          {#if next.kind === 'fact' && next.exercises?.length}
+            <ExerciseCard item={next} index={0} results={[]} check={null} given="" revealed={false} />
+          {:else if next.kind === 'fact'}
+            <FactCard item={next} revealed={false} />
+          {:else}
+            <WordCard item={next} revealed={false} {langs} />
+          {/if}
+        </div>
+      {/if}
       {#key `${item.card.id}:${round}`}
-        <div class="card-wrap" role="button" tabindex="-1" onclick={reveal} onkeydown={() => {}} aria-label={revealed ? 'Card' : 'Show answer'}>
+        <div
+          class="card-wrap"
+          class:dragging
+          bind:this={wrap}
+          style="transform: {pose}; transform-origin: {tiltOrigin(grabbedLow)}"
+          role="button"
+          tabindex="-1"
+          onclick={reveal}
+          onkeydown={() => {}}
+          aria-label={revealed ? 'Card' : 'Show answer'}
+          use:swipe={{
+            axes: 'xy',
+            enabled: () => revealed || !exercises,
+            scroller: () => wrap?.querySelector<HTMLElement>('.card .body'),
+            onstart: (_, fy) => (grabbedLow = fy >= 0.5),
+            onmove,
+            onend,
+          }}
+        >
           {#if item.kind === 'fact' && exercises}
             <ExerciseCard item={item as FactQueueItem} index={exIndex} {results} check={null} given="" {tap} {revealed} onchoose={choose} ontoken={token} />
           {:else if item.kind === 'fact'}
             <FactCard {item} {revealed} />
           {:else}
             <WordCard {item} {revealed} {langs} />
+          {/if}
+          {#if dir}
+            <SwipeHint {dir} tone={good(dir) ? 'good' : 'again'} name={good(dir) ? 'Got it' : 'Again'} {pull} armed={!!armed} />
           {/if}
         </div>
       {/key}
@@ -198,8 +293,8 @@
         {/if}
       {:else}
         <div class="bar">
-          <button class="rate again" onclick={() => rate(false)}><span>Again</span><small>a few cards later</small></button>
-          <button class="rate good" onclick={() => rate(true)}><span>Got it</span><small>done</small></button>
+          <button class="rate again" class:lean={dir && !good(dir)} onclick={() => rate(false)}><i><Icon name="arrow" size={12} stroke={2.4} /></i><span>Again</span><small>a few cards later</small></button>
+          <button class="rate good" class:lean={dir && good(dir)} onclick={() => rate(true)}><i><Icon name="arrow" size={12} stroke={2.4} /></i><span>Got it</span><small>done</small></button>
         </div>
       {/if}
       <p class="left">{queue.length} left{again ? ` · ${again} again` : ''}</p>
@@ -230,15 +325,46 @@
     min-height: 0;
     position: relative;
   }
+  /* The card, the next one under it, and the copy that flies off: as on the
+     review screen. */
   .card-wrap {
     position: absolute;
     inset: 0;
+    z-index: 1;
+    border-radius: var(--radius);
+    touch-action: pan-y;
+    transition: transform 240ms var(--ease-drawer);
     animation: step-up var(--t-base) var(--ease-out);
+  }
+  .card-wrap.dragging {
+    transition: none;
+    will-change: transform;
+    touch-action: none;
+  }
+  .stage :global(.ghost) {
+    z-index: 2;
+    pointer-events: none;
+    animation: none;
+    transition: none;
+    will-change: transform;
+  }
+  .next-card {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius);
+    pointer-events: none;
+    transform: translate3d(0, 5px, 0) scale(0.97);
   }
   @keyframes step-up {
     from {
-      opacity: 0;
       transform: translate3d(0, 5px, 0) scale(0.97);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    /* In place under the leaving copy already: a fade would show the card
+       below it. */
+    .card-wrap {
+      animation: none;
     }
   }
   .card-skel {
@@ -309,6 +435,8 @@
   }
   .rate {
     --c: var(--text);
+    --cb: var(--surface);
+    position: relative;
     height: 64px;
     border-radius: var(--radius-btn);
     border: 1px solid color-mix(in srgb, var(--c) 26%, transparent);
@@ -321,10 +449,27 @@
     font-weight: 650;
     font-size: 15.5px;
     letter-spacing: -0.015em;
-    transition: transform var(--t-press) var(--ease-out);
+    color: var(--c);
+    background: var(--cb);
+    transition:
+      transform var(--t-press) var(--ease-out),
+      background-color var(--t-fast) ease,
+      border-color var(--t-fast) ease;
   }
   .rate:active {
     transform: scale(0.95);
+  }
+  /* The swipe it stands for. */
+  .rate i {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: flex;
+    opacity: 0.6;
+    transform: rotate(90deg);
+  }
+  .rate.again i {
+    transform: rotate(-90deg);
   }
   .rate small {
     font-size: 12px;
@@ -334,14 +479,18 @@
   }
   .rate.again {
     --c: var(--again);
-    color: var(--again);
-    background: var(--again-bg);
+    --cb: var(--again-bg);
   }
   .rate.good {
     --c: var(--good);
-    color: var(--good);
-    background: var(--good-bg);
+    --cb: var(--good-bg);
     border-color: color-mix(in srgb, var(--good) 36%, transparent);
+  }
+  /* What the swipe in progress would give, as on the review bar. */
+  .rate.lean {
+    transform: scale(1.04);
+    background: color-mix(in srgb, var(--c) 20%, var(--cb));
+    border-color: color-mix(in srgb, var(--c) 45%, transparent);
   }
   .left {
     margin: 8px 0 0;

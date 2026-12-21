@@ -169,8 +169,9 @@ export interface SwipeOptions {
   // The scrolling element inside the node whose scroll wins over vertical
   // swipes (see the rule above). Defaults to treating content as fitting.
   scroller?: () => HTMLElement | null | undefined
-  // A gesture may start here: where it was grabbed, as fractions of the node (0..1).
-  onstart?: (fx: number, fy: number) => void
+  // A gesture may start here: where it was grabbed, as fractions of the node
+  // (0..1), and whether on a button, whose tap it still may be.
+  onstart?: (fx: number, fy: number, onButton: boolean) => void
   // A drag's displacement (dy 0 with axes 'x') and its dominant axis now.
   onmove?: (dx: number, dy: number, axis: Axis) => void
   // Every move from the press, inside the slop too (peek's slop).
@@ -189,7 +190,16 @@ export function defaultThreshold(axis: Axis | null, width: number, height: numbe
   return axis === 'y' ? Math.min(110, height * 0.18) : Math.min(110, width * 0.28)
 }
 
-const IGNORE = 'pre, .table-wrap, input, textarea, select, a, button'
+// What a press lands on, or null where no swipe may start: fields, links and
+// an open menu keep their touches, and so does a code block or table wider
+// than the card, which scrolls sideways itself. A button keeps only its tap:
+// dragged, the card goes, so there are no dead spots under the thumb.
+export function pressOn(target: Element | null): 'card' | 'button' | null {
+  if (target?.closest?.('input, textarea, select, a, [role="menu"]')) return null
+  const wide = target?.closest?.('pre, .table-wrap')
+  if (wide && wide.scrollWidth > wide.clientWidth + 1) return null
+  return target?.closest?.('button') ? 'button' : 'card'
+}
 
 export function swipe(node: HTMLElement, initial: SwipeOptions) {
   let opts = initial
@@ -219,8 +229,8 @@ export function swipe(node: HTMLElement, initial: SwipeOptions) {
 
   const begin = (target: EventTarget | null, x: number, y: number, t: number) => {
     if (opts.enabled && !opts.enabled()) return false
-    // Code blocks and tables scroll sideways themselves.
-    if ((target as Element | null)?.closest?.(IGNORE)) return false
+    const on = pressOn(target as Element | null)
+    if (!on) return false
     dx = dy = 0
     x0 = x
     y0 = y
@@ -228,7 +238,7 @@ export function swipe(node: HTMLElement, initial: SwipeOptions) {
     tracker.start(x, y, t, scrollState())
     if (opts.onstart) {
       const r = node.getBoundingClientRect()
-      opts.onstart(r.width ? (x - r.left) / r.width : 0.5, r.height ? (y - r.top) / r.height : 0.5)
+      opts.onstart(r.width ? (x - r.left) / r.width : 0.5, r.height ? (y - r.top) / r.height : 0.5, on === 'button')
     }
     return true
   }

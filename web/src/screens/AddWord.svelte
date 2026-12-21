@@ -541,7 +541,7 @@
         </div>
       {/if}
       <div class="draft">
-        <WordFields bind:form bind:translationInput tags={((session.decks[deckId ?? session.deckId] as Partial<DeckWithCounts> | undefined)?.tags ?? []).map((t) => t.tag)} showTerm={false} onsubmit={() => void submit()} onedit={() => (edited = true)} />
+        <WordFields bind:form bind:translationInput tags={((session.decks[deckId ?? session.deckId] as Partial<DeckWithCounts> | undefined)?.tags ?? []).map((t) => t.tag)} showTerm={false} say={term.trim()} onsubmit={() => void submit()} onedit={() => (edited = true)} />
       </div>
     {:else}
       {#if noAi && hasDict}

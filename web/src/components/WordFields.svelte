@@ -3,6 +3,7 @@
   import { CEFR_LEVELS, PARTS_OF_SPEECH } from '@recall/core'
   import { POS_NAMES, type WordForm } from '../lib/wordForm.ts'
   import Icon from './Icon.svelte'
+  import SpeakButton from './SpeakButton.svelte'
   import TranslationChips from './TranslationChips.svelte'
 
   // Every field of a word except (optionally) the term. Used by the add
@@ -15,11 +16,15 @@
     onedit,
     translationInput = $bindable(),
     tags = [],
+    say = '',
   }: {
     form: WordForm
     // The deck's tags, to complete the tags field from.
     tags?: string[]
     showTerm?: boolean
+    // What Listen says while the form has no term of its own (the add
+    // screen keeps it in the field above).
+    say?: string
     langs?: [string, string]
     onsubmit?: () => void
     // Any change by the user (not by code).
@@ -78,14 +83,15 @@
     </label>
   </div>
 
-  <label class="f">
+  <div class="f">
     <span class="lbl">Pronunciation <em>IPA, General American</em></span>
     <span class="ipa-wrap">
       <span class="slash">/</span>
-      <input class="ipa" bind:value={form.ipa} maxlength="200" placeholder="optional" lang={target} autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+      <input class="ipa" aria-label="Pronunciation" bind:value={form.ipa} maxlength="200" placeholder="optional" lang={target} autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
       <span class="slash">/</span>
+      {#if form.term || say}<span class="say"><SpeakButton term={form.term || say} lang={target} /></span>{/if}
     </span>
-  </label>
+  </div>
 
   <div class="f">
     <span class="lbl">Examples</span>
@@ -152,6 +158,10 @@
     align-items: center;
     gap: 2px;
     color: var(--faint);
+  }
+  .say {
+    display: flex;
+    padding: 0 8px 0 6px;
   }
   .slash {
     font-family: var(--mono);

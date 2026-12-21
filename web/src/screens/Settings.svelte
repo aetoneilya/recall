@@ -23,6 +23,7 @@
   } from '../lib/theme.ts'
   import { errorText, showToast } from '../lib/toast.svelte.ts'
   import type { ApiToken, AuthVia, DeckPatch, DeckWithCounts, Me, NewToken, PackInfo, TypeAnswer } from '../lib/types.ts'
+  import { canSpeak, loadSpeakOnReveal, saveSpeakOnReveal, speak } from '../lib/speech.ts'
   import { LEVEL_NAMES, type Level } from '../lib/onboarding.svelte.ts'
 
   // The review screen's cached copy paints the study settings at once (and
@@ -33,6 +34,7 @@
   let theme = $state<ThemeChoice>(loadTheme())
   let style = $state<StyleChoice>(loadStyle())
   let wordFont = $state<WordFontChoice>(loadWordFont())
+  let speakOnReveal = $state(loadSpeakOnReveal())
   let mockOffline = $state(false)
 
   void getDecks(true)
@@ -273,6 +275,13 @@
   function setWordFont(f: WordFontChoice) {
     wordFont = f
     applyWordFont(f)
+  }
+
+  // Turning it on says a word, so the voice and the volume are no surprise.
+  function setSpeakOnReveal(on: boolean) {
+    speakOnReveal = on
+    saveSpeakOnReveal(on)
+    if (on) speak('Mnemosyne', 'en')
   }
 
   const lastSync = $derived(status.lastSync ? new Date(status.lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'not yet')
@@ -638,6 +647,16 @@
       </div>
       <p class="caption">Common words for each level, most useful first, into “{starters[0]!.deckName}” and tagged Starter/&lt;level&gt;. Words you already have are skipped.</p>
     {/if}
+  {/if}
+
+  {#if canSpeak()}
+    <div class="section-label">Sound</div>
+    <div class="group">
+      <label class="row">
+        <span class="grow">Say the word on reveal <span class="sub">On this device, with its own voice</span></span>
+        <input type="checkbox" class="switch" checked={speakOnReveal} onchange={(e) => setSpeakOnReveal(e.currentTarget.checked)} />
+      </label>
+    </div>
   {/if}
 
   {#if me}

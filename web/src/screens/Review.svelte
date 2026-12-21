@@ -23,6 +23,7 @@
   import { defaultThreshold, dirOf, dominantAxis, swipe, type SwipeDir } from '../lib/swipe.ts'
   import { BUTTON_SPEED, canArm, dragRise, dragScale, nextArmedDir, nextPose, PEEK_HOLD_MS, PEEK_SAFE_MS, peekReveals, plan, reducedMotion, releaseDir, releaseOutcome, snapMs, THROW_EASE, tilt, tiltOrigin } from '../lib/throw.ts'
   import { shortcutsOff } from '../lib/keys.ts'
+  import { loadSpeakOnReveal, speak, stopSpeaking } from '../lib/speech.ts'
   import { haptic } from '../lib/telegram.ts'
 
   const c = $derived(counts(session.queue))
@@ -419,6 +420,8 @@
     const c = typed && item.kind === 'word' ? checkAnswer(answer, item.word, item.card.direction) : null
     session.reveal()
     if (!session.revealed) return
+    // Inside the tap: iOS lets a page speak only from a gesture.
+    if (speakOnReveal) sayWord()
     check = c
     if (c) haptic.notify(c.verdict === 'exact' ? 'success' : c.verdict === 'close' ? 'warning' : 'error')
   }
@@ -432,8 +435,23 @@
     } else if (session.revealed && ['1', '2', '3', '4'].includes(e.key)) {
       e.preventDefault()
       rate(Number(e.key) as Rating)
+    } else if (session.revealed && e.code === 'KeyP' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault()
+      sayWord()
     }
   }
+
+  // The word aloud: by the setting on reveal, or P. Never before the answer
+  // on a RU → EN card, where it is the answer.
+  const speakOnReveal = loadSpeakOnReveal()
+  function sayWord() {
+    if (item?.kind !== 'word' || (item.card.direction === 'reverse' && !session.revealed)) return
+    speak(item.word.term, langs[0])
+  }
+  $effect(() => {
+    void cardKey
+    return stopSpeaking
+  })
 
   // A press on a hidden card revealed it (past the slop, or held).
   function peekNow() {
@@ -558,7 +576,7 @@
       rate(Number(e.key) as Rating)
     } else if (e.key === 'z' || e.key === 'u' || e.key === 'Backspace') {
       session.undo()
-    }
+    } else if (e.code === 'KeyP') sayWord()
   }
 </script>
 

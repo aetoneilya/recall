@@ -10,6 +10,7 @@
   import { session } from '../lib/review.svelte.ts'
   import { back, router } from '../lib/router.svelte.ts'
   import { shortcutsOff } from '../lib/keys.ts'
+  import { loadSpeakOnReveal, speak, stopSpeaking } from '../lib/speech.ts'
   import { haptic } from '../lib/telegram.ts'
   import { errorText } from '../lib/toast.svelte.ts'
 
@@ -105,7 +106,19 @@
       return
     }
     revealed = true
+    if (speakOnReveal) sayWord()
   }
+
+  // As in a review: the setting or P, and not before a RU → EN card's answer.
+  const speakOnReveal = loadSpeakOnReveal()
+  function sayWord() {
+    if (item?.kind !== 'word' || (item.card.direction === 'reverse' && !revealed)) return
+    speak(item.word.term, langs[0])
+  }
+  $effect(() => {
+    void round
+    return stopSpeaking
+  })
 
   function rate(ok: boolean) {
     if (!item || !revealed) return
@@ -127,7 +140,7 @@
     else if (!revealed && exItem && isTapType(exItem.type) && ['1', '2', '3', '4'].includes(e.key)) {
       const o = exItem.options?.[Number(e.key) - 1]
       if (o) choose(o)
-    }
+    } else if (e.code === 'KeyP') sayWord()
   }
 </script>
 

@@ -1,27 +1,30 @@
 <script lang="ts">
-  import { cleanExercise, cleanFact, formatInterval, type ExerciseType, type ReviewLog } from '@recall/core'
-  import ConfirmButton from '../components/ConfirmButton.svelte'
-  import { onDestroy, tick, untrack } from 'svelte'
+  import { cleanFact, type ReviewLog } from '@recall/core'
+  import { onDestroy, tick } from 'svelte'
   import AddTypeSwitch from '../components/AddTypeSwitch.svelte'
+  import CardState from '../components/CardState.svelte'
+  import EditorFoot from '../components/EditorFoot.svelte'
+  import ExercisePool from '../components/ExercisePool.svelte'
   import Header from '../components/Header.svelte'
   import TagSuggest from '../components/TagSuggest.svelte'
   import Icon from '../components/Icon.svelte'
   import Markdown from '../components/Markdown.svelte'
   import { api, editOutbox } from '../lib/app.svelte.ts'
   import { HttpError, NetworkError } from '../lib/api.ts'
+  import { autogrow } from '../lib/autogrow.ts'
   import { dropCard } from '../lib/drop.ts'
   import { duplicateFact } from '../lib/factFilter.ts'
   import { facts } from '../lib/facts.svelte.ts'
   import { session } from '../lib/review.svelte.ts'
   import { back, navigate, router } from '../lib/router.svelte.ts'
+  import { shortDate } from '../lib/settings.ts'
   import { haptic } from '../lib/telegram.ts'
   import { setUnsaved } from '../lib/unsaved.ts'
   import { errorText, showToast } from '../lib/toast.svelte.ts'
-  import type { DeckWithCounts, ExerciseInfo, FactItem } from '../lib/types.ts'
-  import { dirState } from '../lib/wordFilter.ts'
+  import type { DeckWithCounts, FactItem } from '../lib/types.ts'
 
-  // One fact: its deck, question, answer (Markdown, with a preview) and
-  // tags; its card's state and history; its exercise pool (a grammar rule
+  // One fact: its question, answer (Markdown, with a preview), tags and
+  // deck; its card's state and history; its exercise pool (a grammar rule
   // has three or more); suspend, drop and delete (undoable). `id = 'new'`
   // writes new cards one after another into the chosen deck; with ?rule=1 it
   // starts a grammar rule and opens it after the add, to fill the pool.
@@ -97,68 +100,6 @@
       saved = key(form)
     }
   })
-
-  // The rule's exercise pool (empty for a plain fact): the list, flag /
-  // unflag / delete, and a form to add one.
-  let pool = $state.raw<ExerciseInfo[]>([])
-  let poolOpen = $state(false)
-  let draft = $state({ type: 'choose' as ExerciseType, prompt: '', answer: '', accepted: '', explain: '', options: '', wrong: '' })
-  let draftError = $state('')
-  const poolActive = $derived(pool.filter((e) => e.status === 'active').length)
-  async function loadPool() {
-    if (isNew) return
-    try {
-      pool = await api.exercises(id)
-    } catch {
-      // Offline: the section stays as it was.
-    }
-  }
-  void loadPool()
-  async function setFlag(e: ExerciseInfo, flagged: boolean) {
-    try {
-      const x = await api.patchExercise(e.id, flagged ? { status: 'flagged' } : { status: 'active', needsReview: false })
-      pool = pool.map((p) => (p.id === x.id ? x : p))
-      session.markStale()
-    } catch (err) {
-      showToast(errorText(err))
-    }
-  }
-  async function removeItem(e: ExerciseInfo) {
-    try {
-      await api.deleteExercise(e.id)
-      pool = pool.filter((p) => p.id !== e.id)
-      session.markStale()
-    } catch (err) {
-      showToast(errorText(err))
-    }
-  }
-  async function addItem() {
-    const list = (v: string) => v.split(';').map((a) => a.trim()).filter(Boolean)
-    const tapType = draft.type === 'choose' || draft.type === 'spot'
-    const input = draft.type === 'write' ? { type: draft.type, prompt: draft.prompt, answer: '', rubric: draft.explain || null } : {
-      type: draft.type, prompt: draft.prompt, answer: draft.answer, explain: draft.explain || null,
-      ...(tapType ? { options: list(draft.options), wrong: draft.type === 'spot' ? draft.wrong : null } : { accepted: list(draft.accepted) }),
-    }
-    const c = cleanExercise(input)
-    if ('error' in c) {
-      draftError = c.error
-      return
-    }
-    try {
-      const r = await api.addExercises(id, [c.item])
-      if (r.duplicates.length) {
-        draftError = 'The pool already has this prompt.'
-        return
-      }
-      pool = r.exercises
-      draft = { ...draft, prompt: '', answer: '', accepted: '', explain: '', options: '', wrong: '' }
-      draftError = ''
-      session.markStale()
-    } catch (err) {
-      draftError = errorText(err)
-    }
-  }
-  const TYPE_NAMES: Record<ExerciseType, string> = { choose: 'Choose', spot: 'Spot', gap: 'Gap', fix: 'Fix', rewrite: 'Rewrite', write: 'Write' }
 
   async function load() {
     if (isNew) return
@@ -346,49 +287,16 @@
     }
   }
 
-  function autogrow(node: HTMLTextAreaElement, _v: string) {
-    const fit = () => {
-      node.style.height = 'auto'
-      node.style.height = `${node.scrollHeight + 2}px`
-    }
-    fit()
-    return { update: () => requestAnimationFrame(fit) }
-  }
-
-  const STATE_TEXT = { new: 'New', learning: 'Learning', known: 'Known', fading: 'Fading', suspended: 'Suspended', off: 'Off' } as const
-  const days = (n: number) => (n < 1 ? `${Math.round(n * 24)} h` : `${n < 10 ? n.toFixed(1) : Math.round(n)} d`)
-  const cardStats = $derived.by(() => {
-    const c = fact?.card
-    if (!c) return ''
-    const parts: string[] = []
-    if (c.suspended) parts.push('suspended')
-    else if (c.state === 'new') parts.push('not studied yet')
-    else {
-      const due = new Date(c.due)
-      const now = new Date()
-      parts.push(due <= now ? 'due now' : `due in ${formatInterval(now, due)}`)
-    }
-    if (c.state !== 'new') {
-      parts.push(`stability ${days(c.stability)}`)
-      if (c.retrievability !== null) parts.push(`recall ${Math.round(c.retrievability * 100)}%`)
-      if (c.lapses) parts.push(`${c.lapses} ${c.lapses === 1 ? 'lapse' : 'lapses'}`)
-    }
-    return parts.join(' · ')
-  })
-  const recent = $derived(logs.slice(0, 16).reverse())
-  const cstate = $derived(dirState(fact?.card))
-  const title = $derived(isNew ? 'Add' : 'Card')
-  // Opened right after adding a rule: the pool is what's left to fill.
-  let exPrompt: HTMLInputElement | undefined = $state()
-  $effect(() => {
-    if (asRule && !isNew && exPrompt) untrack(() => exPrompt!.scrollIntoView({ block: 'center' }))
-  })
+  // A rule is a card with three exercises or more; one just added is still
+  // to get them. The count is the pool's once it has loaded.
+  let exercises = $state<number>()
+  const isRule = $derived(asRule || (exercises ?? fact?.exercises?.active ?? 0) >= 3)
   const fromPath = encodeURIComponent(router.route.query.get('from') ?? '/words')
 </script>
 
 <div class="editor">
-  <div class="screen scroll">
-    <Header {title} />
+  <div class="screen">
+    <Header title={isNew ? 'Add' : isRule ? 'Grammar rule' : 'Question'} />
     {#if isNew}<AddTypeSwitch current={asRule ? 'rule' : 'question'} deck={form ? session.decks[form.deckId] : undefined} />{/if}
     {#if isNew && !decks.length}
       <div class="empty">
@@ -403,28 +311,20 @@
           <button class="btn" onclick={load}><Icon name="refresh" size={18} /> Try again</button>
         </div>
       {:else}
-        <div class="skel-fields" aria-label="Loading">
-          {#each [44, 60, 160, 44] as h, i (i)}<span class="skel" style="height: {h}px; border-radius: 12px"></span>{/each}
+        <div class="fields" aria-label="Loading">
+          {#each [60, 160, 44, 44] as h, i (i)}<span class="skel" style="height: {h}px; border-radius: 12px"></span>{/each}
         </div>
       {/if}
     {:else}
       {#if fact}
         <div class="meta">
-          {#if fact.createdBy === 'import'}<span>imported</span>{/if}
-          <span>added {new Date(fact.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+          <span>{fact.createdBy === 'import' ? 'Imported' : 'Added'} {shortDate(fact.createdAt)}</span>
           {#if fact.status === 'rejected'}<span class="chip status rejected">dropped</span>{/if}
         </div>
       {/if}
       <div class="fields">
-        <label class="f">
-          <span class="lbl">Deck{#if fact && form.deckId !== fact.deckId}&nbsp;<em>moves there on save</em>{/if}</span>
-          <select bind:value={form.deckId}>
-            {#each decks as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
-            {#if fact && !decks.some((d) => d.id === fact?.deckId)}<option value={fact.deckId}>{fact.deckName}</option>{/if}
-          </select>
-        </label>
-        <label class="f">
-          <span class="lbl">{asRule ? 'Rule' : 'Question'}</span>
+        <label class="field">
+          <span class="field-label">{isRule ? 'Rule' : 'Question'}</span>
           <!-- svelte-ignore a11y_autofocus -->
           <textarea bind:this={frontInput} bind:value={form.front} maxlength="2000" use:autogrow={form.front} rows="1" placeholder={asRule ? 'Present Perfect vs Past Simple' : 'What is …?'} autofocus={isNew}></textarea>
         </label>
@@ -434,9 +334,9 @@
             <button class="btn small" onclick={() => navigate(`/fact/${dup.id}?from=${fromPath}`, { replace: !isNew })}>Open</button>
           </div>
         {/if}
-        <div class="f">
-          <span class="lbl-row">
-            <span class="lbl">Answer <em>Markdown</em></span>
+        <div class="field">
+          <span class="label-row">
+            <span class="field-label">Answer <em>Markdown</em></span>
             <span class="seg" role="tablist" aria-label="Answer view">
               <button role="tab" aria-selected={!preview} class:on={!preview} onclick={() => (preview = false)}>Edit</button>
               <button role="tab" aria-selected={preview} class:on={preview} onclick={() => (preview = true)}>Preview</button>
@@ -450,134 +350,47 @@
             <textarea class="answer" onblur={() => (answerLeft = true)} bind:value={form.back} maxlength="20000" use:autogrow={form.back} rows="5" spellcheck="false" placeholder={asRule ? 'The rule in a few lines, with an example' : '**Key point** first; - lists, `code`, ``` blocks'}></textarea>
           {/if}
         </div>
-        <label class="f">
-          <span class="lbl">Tags</span>
+        <label class="field">
+          <span class="field-label">Tags</span>
           <input bind:value={form.tags} placeholder="comma-separated; a/b nests" autocomplete="off" autocapitalize="off" />
           <TagSuggest bind:value={form.tags} tags={deckTags(form.deckId)} />
+        </label>
+        <label class="field">
+          <span class="field-label">Deck{#if fact && form.deckId !== fact.deckId}&nbsp;<em>moves there on save</em>{/if}</span>
+          <select bind:value={form.deckId}>
+            {#each decks as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
+            {#if fact && !decks.some((d) => d.id === fact?.deckId)}<option value={fact.deckId}>{fact.deckName}</option>{/if}
+          </select>
         </label>
       </div>
 
       {#if fact?.card}
         <div class="section-label">Card</div>
         <div class="group">
-          <div class="row card-row">
-            <div class="cmain">
-              <div class="ctitle">This card <span class="state {cstate}">{cstate ? STATE_TEXT[cstate] : ''}</span></div>
-              <div class="cstats">{cardStats}</div>
-              {#if recent.length}
-                <div class="ratings" aria-label="Recent ratings">
-                  {#each recent as l (l.id)}<span class="r{l.rating}" title={new Date(l.reviewedAt).toLocaleString()}></span>{/each}
-                </div>
-              {/if}
-            </div>
-            <button class="btn small" onclick={toggleSuspend} aria-label={fact.card.suspended ? 'Resume this card' : 'Suspend this card'}>
-              <Icon name={fact.card.suspended ? 'play' : 'pause'} size={16} stroke={2} />
-              {fact.card.suspended ? 'Resume' : 'Suspend'}
-            </button>
-          </div>
+          <CardState card={fact.card} {logs} onsuspend={() => void toggleSuspend()} />
         </div>
-      {/if}
-      {#if isNew && asRule}
-        <p class="hint rule-hint">Next: three or more exercises — then the rule is reviewed by tapping through them.</p>
       {/if}
       {#if fact}
-        <div class="section-label">Exercises{#if pool.length}&nbsp;<span class="faint-n">{poolActive} active{pool.length > poolActive ? ` · ${pool.length - poolActive} flagged` : ''}</span>{/if}</div>
-        {#if pool.length}
-          <div class="group pool">
-            {#each poolOpen ? pool : pool.slice(0, 5) as e (e.id)}
-              <div class="row ex" class:flagged={e.status === 'flagged'}>
-                <div class="exmain">
-                  <div class="exprompt"><span class="extype">{TYPE_NAMES[e.type]}</span>{e.prompt}</div>
-                  {#if e.type === 'spot'}
-                    <div class="exans"><span class="was">{e.wrong}</span> → {e.answer}{#if (e.options?.length ?? 0) > 1}<span class="faint-n"> · of {e.options!.join(' · ')}</span>{/if}</div>
-                  {:else if e.type === 'choose'}
-                    <div class="exans">{e.answer}<span class="faint-n"> · of {(e.options ?? []).join(' · ')}</span></div>
-                  {:else if e.type === 'write'}
-                    <div class="exans">Graded by ChatGPT{#if e.rubric}<span class="faint-n"> · {e.rubric}</span>{/if}</div>
-                  {:else}
-                    <div class="exans">→ {e.answer}{#if e.accepted.length}<span class="faint-n"> · {e.accepted.join(' · ')}</span>{/if}<span class="faint-n"> · typed (legacy)</span></div>
-                  {/if}
-                  <div class="exstats">
-                    {#if e.status === 'flagged'}<span class="chip">flagged</span>{/if}
-                    {#if e.needsReview}<span class="chip review">“I was right”</span>{/if}
-                    <span>{e.shownCount ? `shown ${e.shownCount} · ✓ ${e.correctCount} · ✗ ${e.wrongCount}` : 'not shown yet'}</span>
-                  </div>
-                </div>
-                <div class="exactions">
-                  <button class="btn small" onclick={() => setFlag(e, e.status !== 'flagged')}>{e.status === 'flagged' ? 'Unflag' : 'Flag'}</button>
-                  <ConfirmButton class="btn small danger" onconfirm={() => void removeItem(e)} confirmLabel="Delete?"><Icon name="trash" size={15} /></ConfirmButton>
-                </div>
-              </div>
-            {/each}
-            {#if pool.length > 5}
-              <button class="row more" onclick={() => (poolOpen = !poolOpen)}>{poolOpen ? 'Show fewer' : `Show all ${pool.length}`}</button>
-            {/if}
-          </div>
-        {/if}
-        <form class="add-ex" onsubmit={(ev) => { ev.preventDefault(); void addItem() }}>
-          <div class="add-row">
-            <select bind:value={draft.type} aria-label="Type">
-              <option value="choose">Choose</option>
-              <option value="spot">Spot</option>
-              <option value="write">Write</option>
-            </select>
-            <input bind:this={exPrompt} bind:value={draft.prompt} maxlength="500" placeholder={draft.type === 'choose' ? 'The backup runs ___ 3 a.m.' : draft.type === 'write' ? 'Напиши предложение с …' : 'His shoes gets wet.'} aria-label={draft.type === 'write' ? 'Task' : 'Sentence'} autocomplete="off" />
-          </div>
-          {#if draft.type === 'spot'}
-            <input bind:value={draft.wrong} placeholder="The wrong word(s), as in the sentence" aria-label="Wrong word" autocomplete="off" autocapitalize="off" />
-          {/if}
-          {#if draft.type !== 'write'}
-            <input bind:value={draft.options} placeholder={draft.type === 'choose' ? 'Options: at; in; on (— = nothing)' : 'Replacements: get; getting (— = delete)'} aria-label="Options" autocomplete="off" autocapitalize="off" />
-            <input bind:value={draft.answer} maxlength="300" placeholder="The right option" aria-label="Answer" autocomplete="off" autocapitalize="off" />
-          {/if}
-          <input bind:value={draft.explain} maxlength="500" placeholder={draft.type === 'write' ? 'What a right sentence does (optional)' : 'Why (one line, optional)'} aria-label={draft.type === 'write' ? 'Rubric' : 'Why'} autocomplete="off" />
-          {#if draftError}<p class="problem">{draftError}</p>{/if}
-          <button class="btn" type="submit" disabled={!draft.prompt.trim() || (draft.type !== 'write' && !draft.answer.trim())}><Icon name="plus" size={16} stroke={2.2} /> Add exercise</button>
-          {#if poolActive < 3}<p class="hint" class:wanted={asRule}>{asRule ? `A grammar rule wants at least three exercises (${poolActive} so far): it is` : 'With three or more, this card is'} reviewed through three of them at a time, by tapping, instead of question and answer.</p>{/if}
-        </form>
-        <div class="danger-zone">
-          {#if fact.status === 'rejected'}
-            <button class="btn" onclick={() => drop(false)}><Icon name="undo" size={18} /> Restore</button>
-          {:else}
-            <button class="btn" onclick={() => drop(true)}><Icon name="x" size={18} /> Drop</button>
-          {/if}
-          <button class="btn danger" onclick={remove}><Icon name="trash" size={18} /> Delete</button>
-        </div>
-        <p class="zone-note">{fact.status === 'rejected' ? 'Dropped: never shown, and not suggested again.' : 'Drop: never shown again, and not suggested again. Delete removes it with its history.'}</p>
+        <ExercisePool factId={fact.id} start={asRule} bind:count={exercises} />
+        <EditorFoot dropped={fact.status === 'rejected'} ondrop={(on) => void drop(on)} onremove={remove} />
+      {:else if asRule}
+        <p class="hint">Next: three or more exercises, so the rule is reviewed by tapping through them.</p>
       {/if}
     {/if}
   </div>
   {#if form && (fact || (isNew && decks.length))}
-    <div class="bar">
+    <div class="action-bar">
       {#if problem && !(isNew && !answerLeft && !form.back.trim())}<p class="problem" role="alert">{problem}</p>{/if}
-      <div class="bar-row">
-        {#if isNew}
-          <button class="btn primary grow" onclick={add} disabled={!form.front.trim() || !!problem || !!dup || saving}>{saving ? 'Adding…' : `Add to ${deckName(form.deckId)}`}</button>
-        {:else}
-          <button class="btn primary grow" onclick={() => save()} disabled={!dirty || !!problem || !!dup || saving}>{saving ? 'Saving…' : dirty ? 'Save' : 'Saved'}</button>
-        {/if}
-      </div>
+      {#if isNew}
+        <button class="btn primary" onclick={add} disabled={!form.front.trim() || !!problem || !!dup || saving}>{saving ? 'Adding…' : `Add to ${deckName(form.deckId)}`}</button>
+      {:else}
+        <button class="btn primary" onclick={() => save()} disabled={!dirty || !!problem || !!dup || saving}>{saving ? 'Saving…' : dirty ? 'Save' : 'Saved'}</button>
+      {/if}
     </div>
   {/if}
 </div>
 
 <style>
-  .editor {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-  }
-  .scroll {
-    flex: 1;
-    min-height: 0;
-    height: auto;
-  }
-  .skel-fields,
-  .fields {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
   .meta {
     display: flex;
     flex-wrap: wrap;
@@ -590,24 +403,7 @@
   .status.rejected {
     color: var(--again);
   }
-  .f {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-  }
-  .lbl {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--muted);
-    padding-left: 4px;
-  }
-  .lbl em {
-    font-style: normal;
-    font-weight: 400;
-    color: var(--faint);
-  }
-  .lbl-row {
+  .label-row {
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
@@ -630,10 +426,6 @@
     content: '';
     position: absolute;
     inset: -7px 0;
-  }
-  textarea {
-    resize: none;
-    line-height: 1.45;
   }
   .answer {
     min-height: 140px;
@@ -671,202 +463,10 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .card-row {
-    align-items: flex-start;
-    padding-top: 12px;
-    padding-bottom: 12px;
-  }
-  .cmain {
-    flex: 1;
-    min-width: 0;
-  }
-  .ctitle {
-    font-weight: 600;
-    font-size: 15.5px;
-  }
-  .state {
-    margin-left: 4px;
-    font-weight: 500;
-    font-size: 13px;
-  }
-  .state.new {
-    color: var(--c-new);
-  }
-  .state.learning {
-    color: var(--c-learn);
-  }
-  .state.known,
-  .state.fading {
-    color: var(--c-review);
-  }
-  .state.suspended,
-  .state.off {
-    color: var(--faint);
-  }
-  .cstats {
-    margin-top: 2px;
-    font-size: 13.5px;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-  .ratings {
-    display: flex;
-    gap: 3px;
-    flex-wrap: wrap;
-    margin-top: 8px;
-  }
-  .ratings span {
-    width: 9px;
-    height: 9px;
-    border-radius: 3px;
-  }
-  .r1 {
-    background: var(--again);
-  }
-  .r2 {
-    background: var(--hard);
-  }
-  .r3 {
-    background: var(--good);
-  }
-  .r4 {
-    background: var(--easy);
-  }
-  .faint-n {
-    color: var(--faint);
-    font-weight: 400;
-  }
-  .ex {
-    align-items: flex-start;
-    gap: 10px;
-    padding-top: 10px;
-    padding-bottom: 10px;
-  }
-  .ex.flagged .exmain {
-    opacity: 0.55;
-  }
-  .exmain {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    font-size: 15px;
-    line-height: 1.4;
-  }
-  .exprompt {
-    overflow-wrap: anywhere;
-  }
-  .extype {
-    display: inline-block;
-    margin-right: 6px;
-    padding: 0 6px;
-    border-radius: 5px;
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 18px;
-    vertical-align: 1px;
-    color: var(--muted);
-    background: var(--surface-2);
-  }
-  .was {
-    color: var(--again);
-    text-decoration: line-through;
-  }
-  .exans {
-    color: var(--good);
-    font-weight: 500;
-    overflow-wrap: anywhere;
-  }
-  .exstats {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    font-size: 12.5px;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-  .chip.review {
-    color: var(--hard);
-  }
-  .exactions {
-    flex: none;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    align-items: stretch;
-  }
-  .more {
-    justify-content: center;
-    color: var(--accent);
-    font-weight: 500;
-  }
-  .add-ex {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-top: 10px;
-  }
-  .add-row {
-    display: flex;
-    gap: 8px;
-  }
-  .add-row select {
-    flex: none;
-    width: 108px;
-  }
-  .add-row input {
-    flex: 1;
-    min-width: 0;
-  }
-  .add-ex .btn {
-    align-self: flex-start;
-  }
   .hint {
-    margin: 0 4px;
+    margin: 16px 4px 0;
     font-size: 13px;
     color: var(--faint);
-  }
-  .hint.wanted {
-    color: var(--accent);
-  }
-  .rule-hint {
-    margin-top: 16px;
-  }
-  .danger-zone {
-    display: flex;
-    gap: 10px;
-    margin-top: 28px;
-  }
-  .danger-zone .btn {
-    flex: 1;
-  }
-  .zone-note {
-    margin: 8px 4px 0;
-    font-size: 13px;
-    color: var(--faint);
-  }
-  .bar {
-    flex: none;
-    padding: 10px var(--side-r) 10px var(--side-l);
-    background: var(--bg);
-    border-top: 1px solid var(--border);
-  }
-  .bar-row {
-    display: flex;
-    gap: 10px;
-  }
-  .grow {
-    flex: 1;
-    min-width: 0;
-  }
-  .bar .btn {
-    min-height: 50px;
-  }
-  .problem {
-    margin: 0 4px 8px;
-    font-size: 14px;
-    color: var(--again);
+    text-wrap: pretty;
   }
 </style>

@@ -48,8 +48,8 @@
     </label>
     {#if withLangs}
       <div class="line">
-        <label class="lang">Learning<input bind:value={targetLang} placeholder="de" maxlength="3" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
-        <label class="lang">Yours<input bind:value={nativeLang} placeholder="ru" maxlength="3" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+        <label class="field"><span class="field-label">Learning</span><input bind:value={targetLang} placeholder="de" maxlength="3" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+        <label class="field"><span class="field-label">Yours</span><input bind:value={nativeLang} placeholder="ru" maxlength="3" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
       </div>
     {/if}
     <button class="btn primary" type="submit" disabled={!ready}>{adding ? 'Adding…' : 'Add deck'}</button>
@@ -65,12 +65,7 @@
     align-items: center;
     gap: 12px;
   }
-  .lang {
+  .field {
     flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: 13px;
-    color: var(--muted);
   }
 </style>

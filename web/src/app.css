@@ -576,6 +576,70 @@ button.row:active {
   color: var(--again);
 }
 
+/* A form: a label over each control. */
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field-label {
+  padding-left: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* What to put there. */
+.field-label em {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--faint);
+}
+
+.problem {
+  margin: 0 4px;
+  font-size: 14px;
+  color: var(--again);
+}
+
+/* A screen that is one form: it scrolls, and its action stays in a bar at
+   the foot. */
+.editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.editor > .screen {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
+.action-bar {
+  flex: none;
+  padding: 10px var(--side-r) 10px var(--side-l);
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+}
+
+.action-bar .btn {
+  width: 100%;
+  min-height: 50px;
+}
+
+.action-bar .problem {
+  margin-bottom: 8px;
+}
+
 .btn {
   display: inline-flex;
   align-items: center;

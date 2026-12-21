@@ -123,7 +123,7 @@
   .x,
   .mv {
     flex: none;
-    width: 30px;
+    width: 36px;
     height: 40px;
     display: flex;
     align-items: center;
@@ -132,7 +132,6 @@
   }
   .mv {
     color: var(--accent);
-    width: 28px;
   }
   .x:active,
   .mv:active {
@@ -143,12 +142,13 @@
     min-width: 120px;
     width: auto;
     padding: 7px 10px;
-    border-radius: 10px;
     font-size: 16px;
     background: transparent;
     border-color: transparent;
   }
+  /* The field around it shows the focus. */
   input:focus {
-    background: var(--surface);
+    border-color: transparent;
+    box-shadow: none;
   }
 </style>

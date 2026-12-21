@@ -451,12 +451,12 @@
   const actionLabel = $derived(
     phase === 'loading' && addWhenFilled
       ? 'Adding when it’s filled in…'
-      : dupActive ? (toMerge.length ? `Add ${toMerge.length === 1 ? 'it' : 'them'} to “${duplicate!.term}”` : `Open “${duplicate!.term}”`) : 'Add',
+      : dupActive ? (toMerge.length ? `Add ${toMerge.length === 1 ? `“${toMerge[0]}”` : `${toMerge.length} translations`} to “${duplicate!.term}”` : `Open “${duplicate!.term}”`) : curDeck ? `Add to ${curDeck.name}` : 'Add',
   )
 </script>
 
-<div class="add-screen">
-  <div class="screen scroll">
+<div class="editor">
+  <div class="screen">
     <Header title="Add" />
     <AddTypeSwitch current="word" deck={deckId ? session.decks[deckId] : undefined} />
 
@@ -467,7 +467,7 @@
         maxlength="200"
         onkeydown={onTermKey}
         class="term"
-        placeholder={hasDict ? 'English word or Russian translation' : 'Word or phrase'}
+        placeholder={hasDict ? 'English or Russian word' : 'Word or phrase'}
         lang={curDeck?.targetLang ?? 'en'}
         autocomplete="off"
         autocapitalize="off"
@@ -506,12 +506,15 @@
       <div class="dup" role="status">
         <p class="dup-title"><Icon name="info" size={18} /> {dupActive || existing.pos === form.pos ? 'Already in your words' : 'In your words as another part of speech'}</p>
         <p class="dup-word"><b>{existing.term}</b> <span class="pos">{posLabel(existing.pos) ?? existing.pos}</span> — {existing.translations.join(', ')}</p>
-        <div class="dup-actions">
-          {#if toMerge.length}
-            <button class="btn primary" onclick={merge} disabled={adding}>Add {toMerge.map((t) => `“${t}”`).join(', ')} to it</button>
-          {/if}
-          <button class="btn" onclick={openDuplicate}>Open</button>
-        </div>
+        <!-- Not what the button below does already. -->
+        {#if toMerge.length || !dupActive}
+          <div class="dup-actions">
+            {#if !dupActive && toMerge.length}
+              <button class="btn small" onclick={merge} disabled={adding}>Add {toMerge.map((t) => `“${t}”`).join(', ')} to it</button>
+            {/if}
+            <button class="btn small" onclick={openDuplicate}>Open</button>
+          </div>
+        {/if}
       </div>
     {/if}
 
@@ -569,10 +572,10 @@
     {/if}
   </div>
 
-  <div class="bar">
+  <div class="action-bar">
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     <button
-      class="btn primary block"
+      class="btn primary"
       onclick={() => (phase === 'loading' ? (addWhenFilled = true) : void submit())}
       disabled={!term.trim() || (phase === 'loading' && addWhenFilled)}>{actionLabel}</button
     >
@@ -580,16 +583,6 @@
 </div>
 
 <style>
-  .add-screen {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-  }
-  .scroll {
-    flex: 1;
-    min-height: 0;
-    height: auto;
-  }
   .term-box {
     position: relative;
     display: flex;
@@ -601,16 +594,20 @@
     font-weight: 600;
     letter-spacing: -0.018em;
     padding: 13px 48px 13px 16px;
-    border-radius: var(--radius-m);
-    border-color: var(--border-strong);
-    box-shadow: var(--shadow);
+  }
+  /* A hint, not a headline: small enough to fit whole on a 320px screen. */
+  .term::placeholder {
+    font-family: var(--font);
+    font-size: 19px;
+    font-weight: 400;
+    letter-spacing: -0.01em;
   }
   .spark,
   .clear {
     position: absolute;
-    right: 8px;
-    width: 36px;
-    height: 40px;
+    right: 4px;
+    width: 44px;
+    height: 44px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -701,7 +698,7 @@
     margin: 0 4px 0 4px;
   }
   .alt {
-    min-height: 38px;
+    min-height: 40px;
     padding: 0 12px;
     border-radius: var(--radius-s);
     font-size: 14.5px;
@@ -758,10 +755,6 @@
     gap: 8px;
     margin-top: 10px;
   }
-  .dup-actions .btn {
-    min-height: 40px;
-    font-size: 15px;
-  }
   .recent {
     font-size: 15.5px;
     color: var(--faint);
@@ -771,20 +764,5 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .bar {
-    flex: none;
-    padding: 10px var(--side-r) 10px var(--side-l);
-    background: var(--bg);
-    border-top: 1px solid var(--border);
-  }
-  .bar .btn {
-    min-height: 52px;
-    font-size: 17px;
-  }
-  .problem {
-    margin: 0 4px 8px;
-    font-size: 14px;
-    color: var(--again);
   }
 </style>

@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { cleanWord, formatInterval, formsLine, type Direction, type ReviewLog } from '@recall/core'
+  import { cleanWord, formsLine, type Direction, type ReviewLog } from '@recall/core'
   import { onDestroy } from 'svelte'
+  import CardState from '../components/CardState.svelte'
+  import EditorFoot from '../components/EditorFoot.svelte'
   import Header from '../components/Header.svelte'
   import Icon from '../components/Icon.svelte'
   import WordFields from '../components/WordFields.svelte'
@@ -9,11 +11,11 @@
   import { dropCard } from '../lib/drop.ts'
   import { session } from '../lib/review.svelte.ts'
   import { back } from '../lib/router.svelte.ts'
+  import { shortDate } from '../lib/settings.ts'
   import { haptic } from '../lib/telegram.ts'
   import { setUnsaved } from '../lib/unsaved.ts'
   import { errorText, showToast } from '../lib/toast.svelte.ts'
   import type { CardSummary, DeckWithCounts, WordItem } from '../lib/types.ts'
-  import { dirState } from '../lib/wordFilter.ts'
   import { formFrom, formToInput, type WordForm } from '../lib/wordForm.ts'
   import { words } from '../lib/words.svelte.ts'
 
@@ -154,34 +156,16 @@
     }
   }
 
-  const dirs: Direction[] = ['forward', 'reverse']
-  const dirTitle: Record<Direction, string> = { forward: 'EN → RU · recognise', reverse: 'RU → EN · recall' }
-  const STATE_TEXT = { new: 'New', learning: 'Learning', known: 'Known', fading: 'Fading', suspended: 'Suspended', off: 'Off' } as const
-
-  function dueText(c: CardSummary) {
-    if (c.state === 'new') return 'not studied yet'
-    const due = new Date(c.due)
-    const now = new Date()
-    return due <= now ? 'due now' : `due in ${formatInterval(now, due)}`
-  }
-  function cardStats(c: CardSummary): string {
-    if (!c.enabled) return 'off in deck settings'
-    const parts = [c.suspended ? 'suspended' : dueText(c)]
-    if (c.state !== 'new') {
-      parts.push(`stability ${days(c.stability)}`)
-      if (c.retrievability !== null) parts.push(`recall ${Math.round(c.retrievability * 100)}%`)
-      if (c.lapses) parts.push(`${c.lapses} ${c.lapses === 1 ? 'lapse' : 'lapses'}`)
-    }
-    return parts.join(' · ')
-  }
-  const days = (n: number) => (n < 1 ? `${Math.round(n * 24)} h` : `${n < 10 ? n.toFixed(1) : Math.round(n)} d`)
-  const logsFor = (cardId: string | undefined) => logs.filter((l) => l.cardId === cardId).slice(0, 12).reverse()
+  const DIRS: { d: Direction; name: string; does: string }[] = [
+    { d: 'forward', name: 'EN → RU', does: 'recognise' },
+    { d: 'reverse', name: 'RU → EN', does: 'recall' },
+  ]
 
   const title = $derived(word?.term ?? 'Word')
 </script>
 
 <div class="editor">
-  <div class="screen scroll">
+  <div class="screen">
     <Header {title} />
     {#if !form || !word}
       {#if error}
@@ -190,15 +174,15 @@
           <button class="btn" onclick={load}><Icon name="refresh" size={18} /> Try again</button>
         </div>
       {:else}
-        <div class="skel-fields" aria-label="Loading">
+        <div class="fields" aria-label="Loading">
           {#each [48, 60, 44, 96, 64] as h, i (i)}<span class="skel" style="height: {h}px; border-radius: 12px"></span>{/each}
         </div>
       {/if}
     {:else}
       <div class="meta">
         {#if word.forms}<span class="forms" lang="en">{formsLine(word.forms)}</span>{/if}
-        {#if word.freqRank}<span>#{word.freqRank.toLocaleString()} most common</span>{/if}
-        <span>added {new Date(word.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+        {#if word.freqRank}<span>#{word.freqRank.toLocaleString('en-US')} most common</span>{/if}
+        <span>Added {shortDate(word.createdAt)}</span>
         {#if word.status === 'rejected'}<span class="chip status rejected">dropped</span>{/if}
       </div>
 
@@ -207,68 +191,26 @@
       {#if word.status === 'active' || word.cards.forward?.reps || word.cards.reverse?.reps}
         <div class="section-label">Cards</div>
         <div class="group">
-          {#each dirs as d (d)}
+          {#each DIRS as { d, name, does } (d)}
             {@const c = word.cards[d]}
-            {#if c}
-              {@const s = dirState(c)}
-              <div class="row card-row">
-                <div class="cmain">
-                  <div class="ctitle">{dirTitle[d]} <span class="state {s}">{s ? STATE_TEXT[s] : ''}</span></div>
-                  <div class="cstats">{cardStats(c)}</div>
-                  {#if logsFor(c.id).length}
-                    <div class="ratings" aria-label="Recent ratings">
-                      {#each logsFor(c.id) as l (l.id)}<span class="r{l.rating}" title={new Date(l.reviewedAt).toLocaleString()}></span>{/each}
-                    </div>
-                  {/if}
-                </div>
-                <button class="btn small" onclick={() => toggleCard(c)} aria-label="{c.suspended ? 'Resume' : 'Suspend'} {dirTitle[d]}">
-                  <Icon name={c.suspended ? 'play' : 'pause'} size={16} stroke={2} />
-                  {c.suspended ? 'Resume' : 'Suspend'}
-                </button>
-              </div>
-            {/if}
+            {#if c}<CardState card={c} logs={logs.filter((l) => l.cardId === c.id)} {name} {does} onsuspend={() => void toggleCard(c)} />{/if}
           {/each}
         </div>
       {/if}
 
-      <div class="danger-zone">
-        {#if word.status === 'rejected'}
-          <button class="btn" onclick={() => drop(false)}><Icon name="undo" size={18} /> Restore</button>
-        {:else}
-          <button class="btn" onclick={() => drop(true)}><Icon name="x" size={18} /> Drop</button>
-        {/if}
-        <button class="btn danger" onclick={remove}><Icon name="trash" size={18} /> Delete</button>
-      </div>
-      <p class="zone-note">{word.status === 'rejected' ? 'Dropped: never shown, and not suggested again.' : 'Drop: never shown again, and not suggested again. Delete removes it with its history.'}</p>
+      <EditorFoot dropped={word.status === 'rejected'} ondrop={(on) => void drop(on)} onremove={remove} />
     {/if}
   </div>
 
   {#if form && word}
-    <div class="bar">
+    <div class="action-bar">
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-      <div class="bar-row">
-        <button class="btn primary grow" onclick={() => save()} disabled={!dirty || !!problem || saving}>{saving ? 'Saving…' : dirty ? 'Save' : 'Saved'}</button>
-      </div>
+      <button class="btn primary" onclick={() => save()} disabled={!dirty || !!problem || saving}>{saving ? 'Saving…' : dirty ? 'Save' : 'Saved'}</button>
     </div>
   {/if}
 </div>
 
 <style>
-  .editor {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-  }
-  .scroll {
-    flex: 1;
-    min-height: 0;
-    height: auto;
-  }
-  .skel-fields {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
   .meta {
     display: flex;
     flex-wrap: wrap;
@@ -283,101 +225,6 @@
     font-weight: 500;
   }
   .status.rejected {
-    color: var(--again);
-  }
-  .card-row {
-    align-items: flex-start;
-    padding-top: 12px;
-    padding-bottom: 12px;
-  }
-  .cmain {
-    flex: 1;
-    min-width: 0;
-  }
-  .ctitle {
-    font-weight: 600;
-    font-size: 15.5px;
-  }
-  .state {
-    margin-left: 4px;
-    font-weight: 500;
-    font-size: 13px;
-  }
-  .state.new {
-    color: var(--c-new);
-  }
-  .state.learning {
-    color: var(--c-learn);
-  }
-  .state.known,
-  .state.fading {
-    color: var(--c-review);
-  }
-  .state.suspended,
-  .state.off {
-    color: var(--faint);
-  }
-  .cstats {
-    margin-top: 2px;
-    font-size: 13.5px;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-  .ratings {
-    display: flex;
-    gap: 3px;
-    flex-wrap: wrap;
-    margin-top: 8px;
-  }
-  .ratings span {
-    width: 9px;
-    height: 9px;
-    border-radius: 3px;
-  }
-  .r1 {
-    background: var(--again);
-  }
-  .r2 {
-    background: var(--hard);
-  }
-  .r3 {
-    background: var(--good);
-  }
-  .r4 {
-    background: var(--easy);
-  }
-  .danger-zone {
-    display: flex;
-    gap: 10px;
-    margin-top: 28px;
-  }
-  .danger-zone .btn {
-    flex: 1;
-  }
-  .zone-note {
-    margin: 8px 4px 0;
-    font-size: 13px;
-    color: var(--faint);
-  }
-  .bar {
-    flex: none;
-    padding: 10px var(--side-r) 10px var(--side-l);
-    background: var(--bg);
-    border-top: 1px solid var(--border);
-  }
-  .bar-row {
-    display: flex;
-    gap: 10px;
-  }
-  .grow {
-    flex: 1;
-  }
-  .bar .btn {
-    min-height: 50px;
-  }
-  .problem {
-    margin: 0 4px 8px;
-    font-size: 14px;
     color: var(--again);
   }
 </style>

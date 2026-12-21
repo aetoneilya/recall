@@ -35,11 +35,11 @@
     margin-top: 2px;
   }
   .suggest button {
-    min-height: 34px;
-    padding: 0 11px;
+    min-height: 40px;
+    padding: 0 12px;
     border-radius: var(--radius-s);
     border: 1px solid var(--accent-ring);
-    font-size: 13.5px;
+    font-size: 14px;
     font-weight: 500;
     color: var(--accent);
     background: var(--accent-soft);

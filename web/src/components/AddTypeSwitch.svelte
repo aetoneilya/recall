@@ -32,5 +32,10 @@
 <style>
   .seg {
     margin: 0 0 14px;
+    /* On the narrowest screens the long name takes what it needs. */
+    grid-auto-columns: minmax(max-content, 1fr);
+  }
+  .seg button {
+    padding: 0 8px;
   }
 </style>

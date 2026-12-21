@@ -10,7 +10,8 @@
 //   edge and moves outward: down from the very top, or up from the very
 //   bottom. Any other vertical drag scrolls natively for its whole length,
 //   so scrolling into an edge never fires a rating; a fresh drag from the
-//   edge does.
+//   edge does — once the content has rested for SETTLE_MS, so flicking on
+//   past the end of a long answer doesn't either.
 //
 // Past the slop the gesture is either a scroll (the browser's, to the end)
 // or a drag. A drag (`axes: 'xy'`) follows the finger in 2D with no axis
@@ -29,9 +30,15 @@ export interface ScrollState {
   top: number
   height: number
   client: number
+  // Since it last scrolled, ms (Infinity: it hasn't).
+  idle: number
 }
 
 export const SLOP = 12
+
+// Reading a long answer by flicks, one more often lands after the end: a
+// vertical drag this soon after a scroll is still reading.
+export const SETTLE_MS = 700
 
 // The axis the displacement mostly lies along; a tie goes sideways.
 export const dominantAxis = (dx: number, dy: number): Axis => (Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y')
@@ -42,6 +49,7 @@ export const pastSlop = (dx: number, dy: number, slop = SLOP) => Math.max(Math.a
 // Whether a vertical drag heading `dy` may be a swipe instead of a scroll.
 export function verticalAllowed(dy: number, s: ScrollState | null): boolean {
   if (!s || s.height <= s.client + 1) return true
+  if (s.idle < SETTLE_MS) return false
   if (dy > 0) return s.top <= 0
   if (dy < 0) return s.top + s.client >= s.height - 1
   return false
@@ -196,10 +204,17 @@ export function swipe(node: HTMLElement, initial: SwipeOptions) {
   let y0 = 0
   // The gesture is a drag: its moves are ours (touchmove cancelled).
   let claimed = false
+  // When the content last scrolled.
+  let scrolledAt = -Infinity
 
   const scrollState = (): ScrollState | null => {
     const el = opts.scroller?.()
-    return el ? { top: el.scrollTop, height: el.scrollHeight, client: el.clientHeight } : null
+    return el ? { top: el.scrollTop, height: el.scrollHeight, client: el.clientHeight, idle: performance.now() - scrolledAt } : null
+  }
+
+  // Scroll events don't bubble: caught on their way down.
+  const onscroll = (e: Event) => {
+    if (e.target === opts.scroller?.()) scrolledAt = performance.now()
   }
 
   const begin = (target: EventTarget | null, x: number, y: number, t: number) => {
@@ -319,6 +334,7 @@ export function swipe(node: HTMLElement, initial: SwipeOptions) {
   node.addEventListener('touchmove', tmove, { passive: false })
   node.addEventListener('touchend', tend)
   node.addEventListener('touchcancel', tend)
+  node.addEventListener('scroll', onscroll, { capture: true, passive: true })
   window.addEventListener('blur', blur)
 
   return {
@@ -335,6 +351,7 @@ export function swipe(node: HTMLElement, initial: SwipeOptions) {
       node.removeEventListener('touchmove', tmove)
       node.removeEventListener('touchend', tend)
       node.removeEventListener('touchcancel', tend)
+      node.removeEventListener('scroll', onscroll, { capture: true })
       window.removeEventListener('blur', blur)
     },
   }

@@ -12,7 +12,8 @@
   // Tap items (choose, spot): `tap` is the current one's state — the option
   // picked, the token tapped (spot), done — and `onchoose` / `ontoken`
   // answer. Legacy typed items: `check` is the verdict, `given` what was typed.
-  // `onbad` takes the current item out of the pool; `onedit` opens the rule.
+  // `onbad` takes the current item out of the pool, or puts it back; `onedit`
+  // opens the rule.
   let {
     item,
     index,
@@ -72,6 +73,14 @@
     if (revealed) showRule = results.some((r) => !r.correct && !r.bad)
   })
 </script>
+
+{#snippet badLink()}
+  {#if onbad}
+    <button class="badlink" aria-pressed={!!current?.bad} onclick={(e) => { e.stopPropagation(); onbad() }} onmousedown={(e) => e.preventDefault()}>
+      {current?.bad ? 'Taken out of the pool · Put back' : 'Bad item'}
+    </button>
+  {/if}
+{/snippet}
 
 <CardFrame {revealed} lead={0.1}>
   {#snippet context()}
@@ -139,11 +148,7 @@
           <p class="fixed" lang="en">{#each fixed as p, i (i)}{#if p.changed}{#if p.text}<mark class="fix">{p.text}</mark>{:else}{' '}<mark class="gone">{ex.wrong}</mark>{/if}{:else}{p.text}{/if}{/each}</p>
         {/if}
         {#if ex.explain}<p class="explain" lang="ru">{ex.explain}</p>{/if}
-        {#if onbad}
-          <button class="badlink" onclick={(e) => { e.stopPropagation(); onbad() }} onmousedown={(e) => e.preventDefault()} disabled={current?.bad}>
-            {current?.bad ? 'Taken out of the pool' : 'Bad item'}
-          </button>
-        {/if}
+        {@render badLink()}
       </div>
     {/if}
   {:else if !revealed && ex && ex.type === 'write'}
@@ -151,8 +156,8 @@
     <p class="prompt task" lang="ru">{ex.prompt}</p>
     {#if check}
       <div class="verdict strip" data-ok={check.correct}>
-        <span class="pill">{current?.overridden ? 'Counted as right' : check.correct ? 'Correct' : !given.trim() ? "Didn't know" : writeGrade?.score === 1 ? 'Almost' : 'Not quite'}</span>
-        {#if given.trim() && writeGrade && !check.correct}
+        <span class="pill">{current?.overridden ? 'Counted as right' : check.correct ? 'Correct' : writeGrade?.score === 1 ? 'Almost' : 'Not quite'}</span>
+        {#if writeGrade && !check.correct}
           <div class="diff" aria-label="Your sentence and the corrected one">
             {#each [answerDiff(given, writeGrade.corrected)] as d (d)}
               <p class="yours"><span class="lbl">You</span><span class="txt" lang="en">{#each d.input as p, i (i)}{#if p.same}{p.text}{:else}<mark class="bad">{p.text}</mark>{/if}{/each}</span></p>
@@ -161,11 +166,7 @@
           </div>
         {/if}
         {#if writeGrade?.explain}<p class="explain" lang="ru">{writeGrade.explain}</p>{/if}
-        {#if onbad}
-          <button class="badlink" onclick={(e) => { e.stopPropagation(); onbad() }} onmousedown={(e) => e.preventDefault()} disabled={current?.bad}>
-            {current?.bad ? 'Taken out of the pool' : 'Bad item'}
-          </button>
-        {/if}
+        {@render badLink()}
       </div>
     {/if}
   {:else if !revealed && ex}
@@ -187,11 +188,7 @@
           </div>
         {/if}
         {#if ex.explain}<p class="explain" lang="ru">{ex.explain}</p>{/if}
-        {#if onbad}
-          <button class="badlink" onclick={(e) => { e.stopPropagation(); onbad() }} onmousedown={(e) => e.preventDefault()} disabled={current?.bad}>
-            {current?.bad ? 'Taken out of the pool' : 'Bad item'}
-          </button>
-        {/if}
+        {@render badLink()}
       </div>
     {/if}
   {:else if revealed}
@@ -572,9 +569,6 @@
     text-decoration: underline;
     text-underline-offset: 0.2em;
     padding: 6px 0;
-  }
-  .badlink:disabled {
-    text-decoration: none;
   }
   .score {
     font-size: 20px;

@@ -2,8 +2,9 @@
   import { status } from '../lib/app.svelte.ts'
   import { navigate } from '../lib/router.svelte.ts'
   import { hasDeckLanguages } from '../lib/decks.ts'
-  import { comeBackText, session } from '../lib/review.svelte.ts'
+  import { comeBackText, session, tomorrowText } from '../lib/review.svelte.ts'
   import { openTelegramLink } from '../lib/telegram.ts'
+  import { showToast } from '../lib/toast.svelte.ts'
   import { checkpoint } from '../lib/update.ts'
   import { openAdd } from '../lib/add.ts'
   import type { DeckWithCounts } from '../lib/types.ts'
@@ -26,6 +27,21 @@
     return () => clearInterval(id)
   })
 
+  // Asked and not answered yet (see session.settling): a card's outline, as
+  // one is most likely coming. On a bad line it gives way after a while to
+  // what can be done meanwhile.
+  const PATIENCE_MS = 4000
+  let slow = $state(false)
+  $effect(() => {
+    if (!session.settling) return
+    const id = setTimeout(() => (slow = true), PATIENCE_MS)
+    return () => {
+      clearTimeout(id)
+      slow = false
+    }
+  })
+  const outline = $derived(session.settling && !(slow && session.loaded))
+
   // A deck with nothing in it yet (a new account): the next step is adding
   // words, not waiting for reviews.
   const firstRun = $derived(session.loaded && session.wordCount === 0 && !s.reviewed)
@@ -33,12 +49,15 @@
   const deckId = $derived(session.deckId)
   const takesWords = $derived(!session.decks[deckId] || hasDeckLanguages(session.decks[deckId]))
 
+  const over = $derived(session.loaded && !session.settling && !firstRun)
+
   // "What's next" once the queue is empty: tomorrow's reviews, so the end of
   // a session says when to come back.
   let tomorrow = $state<number | null>(null)
   $effect(() => {
-    if (!session.loaded || firstRun) return
+    if (!over) return
     let live = true
+    tomorrow = null
     void session.tomorrow().then((n) => {
       if (live) tomorrow = n
     })
@@ -46,14 +65,39 @@
       live = false
     }
   })
+  // Cards that wait for tomorrow join its number; a round later today, or
+  // grammar short of other cards, is a line of its own.
+  const left = $derived(back && !back.at && !back.needsOtherCards ? back.n : 0)
+
+  // What the review filter leaves out today, offered first: with it on, this
+  // isn't the end of the deck.
+  let leftOut = $state<number | null>(null)
+  $effect(() => {
+    if (!over || !session.filter) {
+      leftOut = null
+      return
+    }
+    let live = true
+    void session.leftOut().then((n) => {
+      if (live) leftOut = n
+    })
+    return () => {
+      live = false
+    }
+  })
+  async function clearFilter() {
+    const f = session.filter
+    if (await session.setFilter(null)) showToast('Filter cleared', { action: { label: 'Undo', run: () => void session.setFilter(f) } })
+  }
 
   // The session is over: a good moment for a waiting app update.
   $effect(() => {
-    if (session.loaded && !session.current) checkpoint('summary')
+    if (session.loaded && !session.current && !session.settling) checkpoint('summary')
   })
 
   // What's left to do elsewhere, and what this session missed.
   // A deck whose session ended with too few cards for a round isn't work.
+  const deckName = $derived(session.choices.find((d) => d.id === deckId)?.name ?? '')
   const others = $derived(session.choices.filter((d) => d.id !== deckId && d.left > 0 && !session.waitsHere(d.id, d.counts)))
   const missed = $derived(session.missed)
   // The ones of this deck: what "Go over them once more" practises, no more.
@@ -70,7 +114,7 @@
   }
   let week = $state<{ label: string; on: boolean }[] | null>(null)
   $effect(() => {
-    if (!session.loaded || firstRun) return
+    if (!over) return
     let live = true
     void session.week().then((d) => {
       if (live) week = d
@@ -85,7 +129,7 @@
   }
 </script>
 
-{#if !session.loaded && !session.error}
+{#if outline}
   <div class="loading" aria-label="Loading cards">
     <span class="skel" style="width: 40%"></span>
     <span class="skel big" style="width: 62%"></span>
@@ -97,7 +141,11 @@
       <Icon name="offline" size={40} stroke={1.4} />
       {#if session.error === 'offline'}
         <h2>You're offline</h2>
-        <p class="muted">No cards are cached on this device yet. Open Mnemosyne once while online and they'll be here next time.</p>
+        {#if deckName}
+          <p class="muted">“{deckName}” isn't on this device yet. Open it once while online and it'll be here next time.</p>
+        {:else}
+          <p class="muted">No cards are cached on this device yet. Open Mnemosyne once while online and they'll be here next time.</p>
+        {/if}
         <button class="btn" onclick={() => session.refresh()} disabled={session.refreshing}>
           <Icon name="refresh" size={18} /> Try again
         </button>
@@ -124,19 +172,27 @@
       </div>
     {:else}
       <div class="hero-card">
+        {#if session.canUndo}
+          <!-- Where it is on a card. -->
+          <button class="undo" onclick={() => session.undo()} aria-label="Undo last rating" title="Undo (Z)"><Icon name="undo" size={17} stroke={2} /></button>
+        {/if}
         <svg class="mark" class:done={s.reviewed} width="52" height="52" viewBox="0 0 56 56" aria-hidden="true">
           <circle cx="28" cy="28" r="27" />
           <path d="M17 29l7.5 7.5L39.5 21" />
         </svg>
-        <h2>{s.reviewed ? 'Done for now' : 'All caught up'}</h2>
-        {#if !s.reviewed}
-          <p class="muted">Reviews and new cards appear here as they come due.</p>
+        {#if session.settling}
+          <h2>Checking for cards…</h2>
+        {:else}
+          <h2>{s.reviewed ? 'Done for now' : session.filter ? 'Nothing due here' : 'All caught up'}</h2>
+          {#if !s.reviewed}
+            <p class="muted">{session.filter ? 'No card the filter lets through is due today.' : 'Reviews and new cards appear here as they come due.'}</p>
+          {/if}
         {/if}
-        {#if back}
+        {#if back && (tomorrow === null || !left)}
           <p class="back">{comeBackText(back, session.now)}</p>
         {/if}
         {#if tomorrow !== null}
-          <p class="next"><Icon name="clock" size={15} /> {tomorrow ? `Tomorrow: ${tomorrow} ${tomorrow === 1 ? 'review' : 'reviews'}` : 'No reviews due tomorrow'}</p>
+          <p class="next"><Icon name="clock" size={15} /> {tomorrowText(tomorrow, left)}</p>
         {/if}
         {#if s.reviewed}
           <div class="tally" aria-label="{s.reviewed} reviewed, {s.again} again, {s.fresh ?? 0} new, {minutes} minutes">
@@ -170,6 +226,13 @@
       {/if}
 
       <div class="next-steps group">
+        {#if leftOut}
+          <button class="row" onclick={clearFilter}>
+            <Icon name="filter" size={20} />
+            <span>The rest of {deckName} · {leftOut} {leftOut === 1 ? 'card' : 'cards'}<small>Left out by the filter</small></span>
+            <Icon name="chevron" size={18} />
+          </button>
+        {/if}
         <button class="row" onclick={() => navigate(`/practice?deck=${deckId}${missedHere ? `&missed=${missedHere}` : ''}&from=/`)}>
           <Icon name="refresh" size={20} />
           <span>{missedHere ? 'Go over them once more' : 'Practice hard cards'}<small>Doesn't change the schedule</small></span>
@@ -194,14 +257,9 @@
           <Icon name="chevron" size={18} />
         </button>
       </div>
-      <div class="actions">
-        {#if session.canUndo}
-          <button class="btn" onclick={() => session.undo()}><Icon name="undo" size={18} /> Undo</button>
-        {/if}
-        <button class="btn" onclick={() => session.refresh()} disabled={session.refreshing}>
-          <Icon name="refresh" size={18} /> {session.refreshing ? 'Checking…' : 'Check for more'}
-        </button>
-      </div>
+      <button class="btn check" onclick={() => session.checkAgain()} disabled={session.refreshing}>
+        <Icon name="refresh" size={18} /> {session.refreshing ? 'Checking…' : 'Check for more'}
+      </button>
     {/if}
   </div>
 {/if}
@@ -247,6 +305,7 @@
     text-wrap: balance;
   }
   .hero-card {
+    position: relative;
     width: 100%;
     max-width: 340px;
     background: var(--surface);
@@ -257,6 +316,26 @@
     flex-direction: column;
     align-items: center;
     gap: 6px;
+  }
+  /* The card's own undo, in the same corner. */
+  .undo {
+    position: absolute;
+    top: 2px;
+    left: 3px;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    color: var(--faint);
+    transition:
+      color var(--t-fast) ease,
+      background-color var(--t-fast) ease;
+  }
+  .undo:active {
+    color: var(--accent);
+    background: var(--accent-soft);
   }
   /* Four tabular numbers in a crisp bordered stat strip. */
   .tally {
@@ -464,9 +543,7 @@
     color: var(--accent);
     background: var(--accent-soft);
   }
-  .actions {
-    display: flex;
-    gap: 10px;
+  .check {
     margin-top: 8px;
   }
 

@@ -127,6 +127,15 @@ export function comeBackText(back: ComeBack, now: number): string {
   return `Next round: ${cards} in ~${m} min`
 }
 
+// Tomorrow in one line: its reviews, and the cards left over from today,
+// which come first there.
+export function tomorrowText(due: number, left = 0): string {
+  const n = due + left
+  if (!n) return 'No reviews due tomorrow'
+  if (!due) return `Tomorrow: ${left} left from today`
+  return `Tomorrow: ${n} ${n === 1 ? 'review' : 'reviews'}${left ? ` · ${left} left from today` : ''}`
+}
+
 // A card in one line: the term, or the question's first line.
 export function itemTitle(it: QueueItem): string {
   return it.kind === 'word' ? it.word.term : (it.fact.front.replace(/[`*_#>]/g, '').split('\n')[0] ?? '')
@@ -172,6 +181,9 @@ class ReviewSession {
   ended = $state.raw<string[]>([])
 
   private day = ''
+  // The study day the queue on screen was last fetched on, for this deck and
+  // this filter; '' when it hasn't been.
+  private askedDay = $state('')
   private items: QueueItem[] = []
   private byDeck: Record<string, { items: QueueItem[]; fetchedAt: number }> = {}
   private local: Record<string, CardState> = {}
@@ -200,6 +212,7 @@ class ReviewSession {
       const mine = this.byDeck[this.deckId]
       this.items = (mine?.items ?? (cache.items ?? []).filter((it) => !this.deckId || itemOf(normalizeItem(it)).deckId === this.deckId)).map(normalizeItem)
       this.fetchedAt = mine?.fetchedAt ?? 0
+      this.askedDay = this.dayOf(this.fetchedAt)
       // Yesterday's burying goes with the day.
       this.queue = { ...emptyQueue(), buried: cache.buried ?? {} }
       this.rollDay()
@@ -247,6 +260,7 @@ class ReviewSession {
     try {
       const uploaded = await flushNow()
       const asked = this.deckId
+      const filterAt = this.filterAt
       const [res, decks] = await Promise.all([api.queue(200, asked || undefined), getDecks(true).catch(() => null)])
       // A deck changed here since this round began (a filter, a setting)
       // keeps the local copy: the server's answer may predate the change.
@@ -263,6 +277,8 @@ class ReviewSession {
       if (this.deckId !== asked && asked) throw new Superseded()
       this.rollDay()
       this.fetchedAt = Date.now()
+      // Asked under an older filter: another round is coming.
+      this.askedDay = filterAt === this.filterAt && !this.saving ? this.day : ''
       this.items = res.items.filter((it) => itemOf(it).deckId === this.deckId)
       this.byDeck = { ...this.byDeck, [this.deckId]: { items: this.items, fetchedAt: this.fetchedAt } }
       this.rebuild()
@@ -282,8 +298,24 @@ class ReviewSession {
   private again = false
   // Why the last round failed (offline included, which the screen doesn't show).
   private lastFailure: string | null = null
-  // When each deck's settings last changed on this device.
+  // When each deck's settings last changed on this device; Infinity while a
+  // change is on its way to the server.
   private editedAt: Record<string, number> = {}
+  // The filter's changes, counted, so an answer to an older one is told
+  // apart; and those still being saved.
+  private filterAt = 0
+  private saving = $state(0)
+
+  private dayOf(at: number): string {
+    return at ? dayKey(new Date(at), status.day) : ''
+  }
+
+  // Nothing to show, and no answer yet on whether there is: a deck or a
+  // filter just picked, the day's first look. Not the time to say "all done".
+  get settling(): boolean {
+    if (this.current || this.error) return false
+    return !this.loaded || ((this.refreshing || this.saving > 0) && this.askedDay !== this.day)
+  }
 
   // Re-applies the queue rules to today's items, e.g. after a deck setting
   // changed; the card on screen stays if it's still in the queue.
@@ -301,12 +333,14 @@ class ReviewSession {
     return buildQueue(this.items, buried, this.local, new Date(), status.day, (it) => this.studied(it))
   }
 
-  // Whether the card is of the deck under review and, for a word, its direction is on.
+  // Whether the card is of the deck under review, passes its filter and, for
+  // a word, its direction is on.
   private studied(it: QueueItem): boolean {
     const id = itemOf(it).deckId
     if (this.deckId && id !== this.deckId) return false
     const d = this.decks[id]
-    return !d || it.kind === 'fact' || (it.card.direction === 'forward' ? d.forwardEnabled : d.reverseEnabled)
+    if (!d) return true
+    return inReviewFilter(d.reviewFilter, itemFacts(it)) && (it.kind === 'fact' || (it.card.direction === 'forward' ? d.forwardEnabled : d.reverseEnabled))
   }
 
   private choose(id: string) {
@@ -348,6 +382,10 @@ class ReviewSession {
     const cached = this.byDeck[id]
     this.items = cached?.items ?? []
     this.fetchedAt = cached?.fetchedAt ?? 0
+    this.askedDay = this.dayOf(this.fetchedAt)
+    // Never opened on this device: nothing is known of it yet.
+    this.loaded = !!cached
+    this.error = null
     this.history = []
     this.queue = this.build(this.queue.buried)
     this.pick()
@@ -361,21 +399,45 @@ class ReviewSession {
     return this.decks[this.deckId]?.reviewFilter ?? null
   }
 
-  // Saves the deck's filter and refetches its queue; refused (or offline) → a note.
+  // The deck's filter: the cards here follow at once, what else fits comes
+  // with the refetch once it is saved. Refused (or offline) → back as it was,
+  // and a note.
   async setFilter(f: ReviewFilter | null): Promise<boolean> {
     const id = this.deckId
-    const d = this.decks[id]
+    const before = { filter: this.filter, asked: this.askedDay }
+    const mine = ++this.filterAt
+    this.saving++
+    // Known to be offline, it would only jump there and back.
+    if (status.online) {
+      this.askedDay = ''
+      this.refilter(id, f, Infinity)
+    }
     try {
-      const saved = await api.patchDeck(id, { reviewFilter: f })
-      this.editedAt[id] = Date.now()
-      this.decks = { ...this.decks, [id]: { ...(this.decks[id] ?? d ?? saved), reviewFilter: saved.reviewFilter } }
+      const saved = await api.patchDeck(id, { reviewFilter: f }).finally(() => this.saving--)
+      // Changed again meanwhile: that change has its own save on the way.
+      if (mine !== this.filterAt) return true
+      if (id === this.deckId) this.askedDay = ''
+      if (!this.decks[id]) this.decks = { ...this.decks, [id]: saved }
+      this.refilter(id, saved.reviewFilter, Date.now())
       void getDecks(true).catch(() => null)
       await this.refresh()
       return true
     } catch (e) {
+      if (mine === this.filterAt) {
+        if (id === this.deckId) this.askedDay = before.asked
+        this.refilter(id, before.filter, Date.now())
+      }
       showToast(e instanceof NetworkError ? 'Offline — the filter changes when connected' : `Not saved: ${errorText(e)}`)
       return false
     }
+  }
+
+  private refilter(id: string, f: ReviewFilter | null, at: number) {
+    this.editedAt[id] = at
+    const d = this.decks[id]
+    if (!d) return
+    this.decks = { ...this.decks, [id]: { ...d, reviewFilter: f } }
+    if (id === this.deckId) this.rebuild(true)
   }
 
   // A deck's settings changed here (optimistically): hide or bring back a
@@ -426,23 +488,49 @@ class ReviewSession {
     this.persist()
   }
 
-  // Reviews due tomorrow (server forecast, after this device's ratings are
-  // uploaded); the last answer is reused offline the same day. null: unknown.
-  private forecast: { day: string; at: number; n: number } | null = null
+  // Reviews due tomorrow in the deck under review (server forecast, after
+  // this device's ratings are uploaded), asked again after a rating; the last
+  // answer is reused offline the same day. null: unknown.
+  private forecast: Record<string, { day: string; at: number; n: number }> = {}
+  private ratedAt = 0
   async tomorrow(): Promise<number | null> {
+    const id = this.deckId
     const day = dayKey(new Date(), status.day)
-    const f = this.forecast
-    if (f && f.day === day && Date.now() - f.at < 5 * 60_000) return f.n
+    const f = this.forecast[id]?.day === day ? this.forecast[id]! : null
+    if (f && f.at > this.ratedAt && Date.now() - f.at < 5 * 60_000) return f.n
     try {
       await flushNow()
-      const days = await api.forecast(this.deckId || undefined)
+      const at = Date.now()
+      const days = await api.forecast(id || undefined)
       const n = days[1]?.due
       if (typeof n !== 'number') return null
-      this.forecast = { day, at: Date.now(), n }
+      this.forecast[id] = { day, at, n }
       return n
     } catch {
-      return f && f.day === day ? f.n : null
+      return f?.n ?? null
     }
+  }
+
+  // What the filter leaves out today: the whole deck's cards less the ones
+  // waiting here. null: no filter, or no telling (offline).
+  async leftOut(): Promise<number | null> {
+    const id = this.deckId
+    if (!this.filter) return null
+    try {
+      await flushNow()
+      const { counts: c } = await api.reviewOptions(id, null)
+      return id === this.deckId && this.filter ? Math.max(0, c.new + c.learning + c.review - remaining(this.queue)) : null
+    } catch {
+      return null
+    }
+  }
+
+  // "Check for more", which says so when there is nothing.
+  async checkAgain(): Promise<void> {
+    await this.refresh()
+    if (this.current) return
+    if (!this.lastFailure) showToast('Nothing new yet')
+    else showToast(this.lastFailure === 'offline' ? 'Offline — try again when connected' : `Couldn't check: ${this.lastFailure}`)
   }
 
   // "+5 new": today's allowance of the deck under review goes up (on the
@@ -466,14 +554,15 @@ class ReviewSession {
     }
   }
 
-  // Reviews per study day this week (every deck), for the summary's 7-day strip.
+  // Reviews per study day this week (every deck), for the summary's 7-day
+  // strip. Today's may not be uploaded yet: they count all the same.
   async week(): Promise<{ label: string; on: boolean }[] | null> {
     try {
       const days = await api.activity(7)
       const names = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
       return days.slice(-7).map((d) => ({
         label: names[new Date(`${d.day}T12:00:00Z`).getUTCDay()] ?? '',
-        on: d.reviews > 0,
+        on: d.reviews > 0 || (d.day === this.day && this.stats.reviewed > 0),
       }))
     } catch {
       return null
@@ -496,8 +585,9 @@ class ReviewSession {
     if (this.started && Date.now() - this.fetchedAt > STALE_MS / 2) return this.refresh()
   }
 
-  reveal() {
-    if (!this.current || this.revealed || this.locked()) return
+  // `auto`: not from a tap, so there is no double tap to guard against.
+  reveal(auto = false) {
+    if (!this.current || this.revealed || (!auto && this.locked())) return
     this.revealed = true
     this.lock()
   }
@@ -530,6 +620,7 @@ class ReviewSession {
     }
     if (exercises) this.exerciseResults[item.card.id] = exercises
     outbox.add(input)
+    this.ratedAt = now.getTime()
     this.history = [...this.history.slice(-49), { id: input.id, ...before }]
     this.local = { ...this.local, [item.card.id]: after }
     const matured = item.card.schedule.state === 2
@@ -562,6 +653,7 @@ class ReviewSession {
     this.history = this.history.slice(0, -1)
     haptic.impact('soft')
     outbox.undo(last.id)
+    this.ratedAt = Date.now()
     const cur = last.current
     const local = { ...this.local }
     if (last.local) local[cur.card.id] = last.local
@@ -577,7 +669,7 @@ class ReviewSession {
     // Today's queue under today's settings, with the card back on top —
     // unless what changed since (a filter, a direction) leaves it out.
     const q = this.build(buried)
-    const back = this.studied(cur) && inReviewFilter(this.filter, itemFacts(cur))
+    const back = this.studied(cur)
     this.queue = back ? putFirst(q, cur) : q
     this.current = back ? cur : null
     this.stats = last.stats

@@ -61,10 +61,10 @@
       <button role="radio" aria-checked={status === s.value} class:on={status === s.value} onclick={() => onchange({ status: s.value })}>{s.label}</button>
     {/each}
   </div>
-  <div class="actions">
+  {#snippet foot()}
     <button class="btn" onclick={onclear} disabled={!active}>Clear</button>
     <button class="btn primary grow" onclick={onclose}>{count ? `Show ${countLine(count, count)}` : 'No cards fit'}</button>
-  </div>
+  {/snippet}
 </Sheet>
 
 <style>
@@ -73,11 +73,6 @@
     font-size: 13px;
     font-weight: 600;
     color: var(--muted);
-  }
-  .actions {
-    display: flex;
-    gap: 8px;
-    margin-top: 20px;
   }
   .grow {
     flex: 1;

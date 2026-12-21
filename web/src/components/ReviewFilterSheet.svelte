@@ -1,7 +1,7 @@
 <script lang="ts">
   import { CEFR_LEVELS, cleanReviewFilter, type ReviewFilter } from '@recall/core'
   import { untrack } from 'svelte'
-  import { api } from '../lib/app.svelte.ts'
+  import { api, status } from '../lib/app.svelte.ts'
   import { directionName, posChip, toggleIn, TYPE_NAMES } from '../lib/reviewFilter.ts'
   import { errorText } from '../lib/toast.svelte.ts'
   import type { ReviewOptions } from '../lib/types.ts'
@@ -64,9 +64,13 @@
   // The word rows go when the picked types leave no words.
   const hasWords = $derived(!!options?.types.some((t) => t.value === 'word') && (!draft?.types?.length || draft.types.includes('word')))
 
+  // The review follows at once, so there is nothing to wait for here; known
+  // to be offline, the sheet stays with the draft.
   async function done() {
+    const save = onsave(cleanReviewFilter($state.snapshot(draft) as ReviewFilter | null))
+    if (status.online) return onclose()
     saving = true
-    const ok = await onsave(cleanReviewFilter($state.snapshot(draft) as ReviewFilter | null))
+    const ok = await save
     saving = false
     if (ok) onclose()
   }
@@ -106,11 +110,11 @@
     {/if}
     <p class="note">Picks in a row add up; tags and the rows narrow each other. Only what has cards is offered. Cards outside the filter wait and don't use the day's new cards.</p>
   {/if}
-  <div class="actions">
+  {#snippet foot()}
     <button class="btn" onclick={() => (draft = null)} disabled={!draft}>Clear</button>
     <button class="btn" onclick={onclose}>Cancel</button>
     <button class="btn primary grow" onclick={done} disabled={saving}>{saving ? 'Saving…' : 'Done'}</button>
-  </div>
+  {/snippet}
 </Sheet>
 
 <style>
@@ -152,11 +156,6 @@
     margin: 16px 2px 0;
     font-size: 13px;
     color: var(--faint);
-  }
-  .actions {
-    display: flex;
-    gap: 8px;
-    margin-top: 20px;
   }
   .grow {
     flex: 1;

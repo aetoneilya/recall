@@ -9,7 +9,8 @@
   // buttons: what it shows (a one-time secret) shouldn't vanish on a stray tap.
   // `onclose`: Escape and a swipe down close it too — down from the handle or
   // the title, or anywhere once its content is scrolled to the top.
-  let { title, children, label, onclose }: { title: string; children: Snippet; label?: string; onclose?: () => void } = $props()
+  // `foot`: its buttons, always in sight under content of any length.
+  let { title, children, foot, label, onclose }: { title: string; children: Snippet; foot?: Snippet; label?: string; onclose?: () => void } = $props()
 
   const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -125,10 +126,11 @@
 />
 
 <div class="scrim" data-sheet bind:this={scrim} transition:fade={{ duration: 200 }}></div>
-<div class="sheet" role="dialog" aria-modal="true" aria-label={label ?? title} bind:this={sheet} use:gesture in:fly={{ y: still ? 0 : 80, opacity: 0, duration: 320, easing: quintOut }} out:leave>
+<div class="sheet" class:footed={foot} role="dialog" aria-modal="true" aria-label={label ?? title} bind:this={sheet} use:gesture in:fly={{ y: still ? 0 : 80, opacity: 0, duration: 320, easing: quintOut }} out:leave>
   <div class="grabber" aria-hidden="true"></div>
   <h2>{title}</h2>
   {@render children()}
+  {#if foot}<div class="foot">{@render foot()}</div>{/if}
 </div>
 
 <style>
@@ -154,6 +156,21 @@
     border-radius: var(--radius) var(--radius) 0 0;
     box-shadow: var(--shadow-lift);
     padding: 8px calc(16px + var(--sar)) calc(var(--sab) + 16px) calc(16px + var(--sal));
+  }
+  /* The foot brings the bottom inset itself. */
+  .sheet.footed {
+    padding-bottom: 0;
+  }
+  .foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    gap: 8px;
+    margin: 20px calc(-16px - var(--sar)) 0 calc(-16px - var(--sal));
+    padding: 12px calc(16px + var(--sar)) calc(var(--sab) + 12px) calc(16px + var(--sal));
+    background: var(--bg);
+    border-top: 1px solid var(--border);
   }
   .grabber {
     width: 36px;

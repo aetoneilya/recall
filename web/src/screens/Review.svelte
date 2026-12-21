@@ -19,6 +19,7 @@
   import { fsrs } from '../lib/fsrs.ts'
   import { counts, remaining } from '../lib/queue.ts'
   import { coach } from '../lib/coach.svelte.ts'
+  import { reviewItems } from '../lib/exerciseRun.ts'
   import { session, type ExerciseProgress } from '../lib/review.svelte.ts'
   import { navigate } from '../lib/router.svelte.ts'
   import { defaultThreshold, dirOf, dominantAxis, swipe, type SwipeDir } from '../lib/swipe.ts'
@@ -29,6 +30,7 @@
   import { haptic } from '../lib/telegram.ts'
 
   const c = $derived(counts(session.queue))
+  const countsText = $derived(`${c.new} new · ${c.learning} learning · ${c.review} to review`)
   // The deck's own progress: ratings in other decks aren't part of this queue.
   const done = $derived(session.doneHere)
   // Stack edges: two with three or more cards left, one with two, none on the last.
@@ -62,21 +64,20 @@
   let answer = $state('')
   let check = $state<AnswerCheck | null>(null)
   let input: HTMLInputElement | undefined = $state()
-  // A rule with exercises: three items to type, checked one by one, then a
-  // summary whose rating comes from the results.
-  // Written items need the server's grader: offline, or on a server
-  // without one, they're left out (and so is one whose grading failed).
-  const canGrade = $derived(status.online && status.me?.grading !== false)
-  let skipped = $state<string[]>([])
-  const exercises = $derived.by(() => {
-    if (item?.kind !== 'fact' || !item.exercises?.length) return null
-    const list = item.exercises.filter((e) => e.type !== 'write' || (canGrade && !skipped.includes(e.id)))
-    return list.length ? list : null
-  })
+  // A rule with exercises: three items answered one by one, then a summary
+  // whose rating comes from the results. What is asked now is `exercises`
+  // (lib/exerciseRun.ts), and the card is always drawn from it.
   let grading = $state(false)
+  const canGrade = $derived(grading || (status.online && status.me?.grading !== false))
+  let skipped = $state<string[]>([])
   let writeGrade = $state<WriteGrade | null>(null)
   let exIndex = $state(0)
   let exResults = $state<ExerciseAttempt[]>([])
+  const exercises = $derived.by(() => {
+    if (item?.kind !== 'fact') return null
+    const list = reviewItems(item.exercises ?? [], { canGrade, skipped, answered: exResults })
+    return list.length ? list : null
+  })
   let exCheck = $state<ExerciseCheck | null>(null)
   let exAnswer = $state('')
   let exInput: HTMLInputElement | undefined = $state()
@@ -127,6 +128,18 @@
     })
   })
 
+  // Left out once, left out for this showing: back online, the item being
+  // answered mustn't turn into another one.
+  $effect.pre(() => {
+    if (canGrade || !exTyping || item?.kind !== 'fact') return
+    const gone = (item.exercises ?? []).filter((e) => !skipped.includes(e.id) && !exercises?.some((x) => x.id === e.id))
+    if (gone.length) skipped = [...skipped, ...gone.map((e) => e.id)]
+  })
+  // The last one was left out: on to the summary.
+  $effect(() => {
+    if (exTyping && !exItem) untrack(() => session.reveal(true))
+  })
+
   // Whether saved progress is of the items the card shows now.
   function progressFits(p: ExerciseProgress | undefined, list: { id: string }[] | undefined): p is ExerciseProgress {
     return !!p && p.ids.join() === (list ?? []).map((e) => e.id).join()
@@ -146,20 +159,22 @@
   function checkItem() {
     const ex = exercises?.[exIndex]
     if (!ex || exCheck || grading) return
-    if (ex.type === 'write') return void gradeWrite(ex.id)
+    if (ex.type === 'write') return exAnswer.trim() ? void gradeWrite(ex.id) : passOver(ex.id)
     exCheck = checkExercise(exAnswer, ex)
     exResults = [...exResults.slice(0, exIndex), { id: ex.id, given: exAnswer.trim(), correct: exCheck.correct }]
     haptic.notify(exCheck.correct ? 'success' : 'error')
   }
 
+  // Writing takes two hands and a moment: a sentence can be passed over, and
+  // then counts for nothing.
+  function passOver(id: string) {
+    skipped = [...skipped, id]
+    exAnswer = ''
+  }
+
   // A written sentence: ChatGPT's verdict, the corrected sentence and why.
   async function gradeWrite(id: string) {
     const text = exAnswer.trim()
-    if (!text) {
-      exCheck = { correct: false, expected: '' }
-      exResults = [...exResults.slice(0, exIndex), { id, given: '', correct: false }]
-      return
-    }
     grading = true
     try {
       const g = await api.grade(id, text)
@@ -171,8 +186,7 @@
     } catch (e) {
       // Can't be checked now: the item is left out of this review.
       showToast(`Couldn't check it: ${errorText(e)} — skipped`)
-      skipped = [...skipped, id]
-      exAnswer = ''
+      if (exercises?.[exIndex]?.id === id) passOver(id)
     } finally {
       grading = false
     }
@@ -235,11 +249,11 @@
     exCheck = exCheck && { ...exCheck, correct: true }
   }
 
-  // "Bad item": out of the pool, not graded.
+  // "Bad item": out of the pool, not graded. A second tap takes it back.
   function badItem() {
     const r = exResults[exIndex]
     if (!r) return
-    exResults = exResults.map((x, i) => (i === exIndex ? { ...x, bad: true } : x))
+    exResults = exResults.map((x, i) => (i === exIndex ? { ...x, bad: !x.bad } : x))
     haptic.select()
   }
 
@@ -312,8 +326,8 @@
   // The card a rating brings next, drawn under the top one.
   const next = $derived(item ? session.peek : null)
   const nextExercises = $derived.by(() => {
-    if (next?.kind !== 'fact' || !next.exercises?.length) return null
-    const list = next.exercises.filter((e) => e.type !== 'write' || canGrade)
+    if (next?.kind !== 'fact') return null
+    const list = reviewItems(next.exercises ?? [], { canGrade })
     return list.length ? list : null
   })
   let stageEl: HTMLElement | undefined = $state()
@@ -596,13 +610,14 @@
       {/if}
     </div>
     <div class="right">
-      <SyncPill />
+      <SyncPill compact={!!item} />
       {#if item}
-        <div class="counts" aria-label="{c.new} new, {c.learning} learning, {c.review} to review">
-          <span class:zero={!c.new} title="{c.new} new"><i class="dot n" aria-hidden="true"></i><b class="n">{c.new}</b></span>
-          <span class:zero={!c.learning} title="{c.learning} learning"><i class="dot l" aria-hidden="true"></i><b class="l">{c.learning}</b></span>
-          <span class:zero={!c.review} title="{c.review} to review"><i class="dot r" aria-hidden="true"></i><b class="r">{c.review}</b></span>
-        </div>
+        <!-- Three coloured numbers: a tap names them (and leaves the keyboard up). -->
+        <button class="counts" onclick={() => showToast(countsText)} onmousedown={(e) => e.preventDefault()} aria-label={countsText} title={countsText}>
+          <span class:zero={!c.new}><i class="dot n" aria-hidden="true"></i><b class="n">{c.new}</b></span>
+          <span class:zero={!c.learning}><i class="dot l" aria-hidden="true"></i><b class="l">{c.learning}</b></span>
+          <span class:zero={!c.review}><i class="dot r" aria-hidden="true"></i><b class="r">{c.review}</b></span>
+        </button>
       {/if}
       {#if session.queueDecks.length}
         <button class="icon-ctrl" class:on={chips.length > 0} onclick={() => (filterOpen = true)} aria-label="Filter what to review">
@@ -686,7 +701,7 @@
           {/if}
           {#if item.kind === 'fact' && exercises}
             <ExerciseCard
-              {item}
+              item={{ ...item, exercises }}
               index={exIndex}
               results={exResults}
               check={exCheck}
@@ -807,7 +822,8 @@
             autofocus
           />
           {#if !exCheck}
-            <button type="button" class="check" onclick={checkItem} onmousedown={(e) => e.preventDefault()} disabled={grading}>{grading ? 'Checking…' : exAnswer.trim() ? 'Check' : "Don't know"}</button>
+            {@const skip = exItem?.type === 'write' && !exAnswer.trim() && !grading}
+            <button type="button" class={skip ? 'soft' : 'check'} onclick={checkItem} onmousedown={(e) => e.preventDefault()} disabled={grading}>{skip ? 'Skip' : grading ? 'Checking…' : exAnswer.trim() ? 'Check' : "Don't know"}</button>
           {/if}
         </form>
       {:else if session.revealed}
@@ -881,6 +897,7 @@
     border-color: var(--accent-ring);
   }
   .counts {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 9px;
@@ -888,6 +905,11 @@
     padding: 0 9px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+  .counts::after {
+    content: '';
+    position: absolute;
+    inset: -5px 0;
   }
   .counts span {
     display: inline-flex;
@@ -914,6 +936,19 @@
   }
   .counts b {
     font: 600 13px/1 var(--mono);
+  }
+  /* The smallest phones: the colours tell the three apart without the dots. */
+  @media (max-width: 360px) {
+    .right {
+      gap: 4px;
+    }
+    .counts {
+      gap: 7px;
+      padding: 0 4px;
+    }
+    .counts .dot {
+      display: none;
+    }
   }
   .zero,
   .zero b {

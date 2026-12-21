@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { createTracker, defaultThreshold, dirOf, dominantAxis, pastSlop, release, SLOP, verticalAllowed, type ScrollState } from './swipe.ts'
+import { createTracker, defaultThreshold, dirOf, dominantAxis, pastSlop, release, SETTLE_MS, SLOP, verticalAllowed, type ScrollState } from './swipe.ts'
 
-const fits: ScrollState = { top: 0, height: 400, client: 500 }
-const atTop: ScrollState = { top: 0, height: 1200, client: 500 }
-const middle: ScrollState = { top: 300, height: 1200, client: 500 }
-const atBottom: ScrollState = { top: 700, height: 1200, client: 500 }
+const fits: ScrollState = { top: 0, height: 400, client: 500, idle: Infinity }
+const atTop: ScrollState = { top: 0, height: 1200, client: 500, idle: Infinity }
+const middle: ScrollState = { top: 300, height: 1200, client: 500, idle: Infinity }
+const atBottom: ScrollState = { top: 700, height: 1200, client: 500, idle: Infinity }
 
 // Drives a tracker through a straight drag in `steps` moves of 16 ms.
 function drag(opts: { axes: 'x' | 'xy'; scroll?: ScrollState | null; to: [number, number]; steps?: number; threshold?: number }) {
@@ -52,6 +52,13 @@ describe('verticalAllowed', () => {
     expect(verticalAllowed(20, atBottom)).toBe(false)
     expect(verticalAllowed(20, middle)).toBe(false)
     expect(verticalAllowed(-20, middle)).toBe(false)
+  })
+  it('takes a flick right after a scroll for reading on, at either edge', () => {
+    expect(verticalAllowed(-20, { ...atBottom, idle: SETTLE_MS - 1 })).toBe(false)
+    expect(verticalAllowed(20, { ...atTop, idle: 0 })).toBe(false)
+    expect(verticalAllowed(-20, { ...atBottom, idle: SETTLE_MS })).toBe(true)
+    // Nothing to read on: content that fits rates at once.
+    expect(verticalAllowed(-20, { ...fits, idle: 0 })).toBe(true)
   })
 })
 

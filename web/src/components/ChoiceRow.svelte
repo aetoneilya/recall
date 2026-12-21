@@ -16,7 +16,7 @@
 <div class="chips" role="group" aria-label={label}>
   {#each options as o (o.value)}
     <button class:on={on(o.value)} aria-pressed={on(o.value)} onclick={() => onpick(o.value)}>
-      {#if o.state}<StateMark state={o.state} />{/if}{o.label}{#if o.n !== undefined}&nbsp;<b>{o.n}</b>{/if}
+      {#if o.state}<StateMark state={o.state} title="" />{/if}{o.label}{#if o.n !== undefined}&nbsp;<b>{o.n}</b>{/if}
     </button>
   {/each}
 </div>

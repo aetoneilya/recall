@@ -1,16 +1,20 @@
 <script lang="ts">
   import type { Direction } from '@recall/core'
   import BandBars from '../components/BandBars.svelte'
+  import Disclosure from '../components/Disclosure.svelte'
   import Heatmap from '../components/Heatmap.svelte'
   import Icon from '../components/Icon.svelte'
   import LineChart from '../components/LineChart.svelte'
   import ScaleLadder from '../components/ScaleLadder.svelte'
+  import StateMark from '../components/StateMark.svelte'
   import { api, kv } from '../lib/app.svelte.ts'
   import { getDecks } from '../lib/decks.ts'
+  import { duration, monthChange, signed, stateRows } from '../lib/progress.ts'
   import { session } from '../lib/review.svelte.ts'
   import { navigate } from '../lib/router.svelte.ts'
   import { errorText } from '../lib/toast.svelte.ts'
   import type { Dashboard, DeckWithCounts } from '../lib/types.ts'
+  import { STATE_NAMES } from '../lib/wordFilter.ts'
 
   let data = $state.raw<Dashboard | null>(null)
   let error = $state('')
@@ -39,8 +43,8 @@
   }
   void load()
 
-  // Every deck, a small block under the vocabulary, with its top tags: from
-  // the review session's cached copy (offline too), refreshed on each visit.
+  // Every deck, a small block of its own: from the review session's cached
+  // copy (offline too), refreshed on each visit.
   let decks = $state.raw<DeckWithCounts[]>((Object.values(session.decks) as DeckWithCounts[]).filter((d) => d.counts))
   void getDecks(true)
     .then((ds) => (decks = ds))
@@ -53,12 +57,6 @@
     const sameYear = d.getFullYear() === new Date().getFullYear()
     return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) })
   }
-  function duration(ms: number) {
-    const min = Math.round(ms / 60000)
-    if (min < 60) return `${min} min`
-    const h = Math.floor(min / 60)
-    return min % 60 ? `${h} h ${min % 60} min` : `${h} h`
-  }
 
   const v = $derived(data?.vocabulary)
   const cur = $derived(v?.current ?? null)
@@ -67,18 +65,16 @@
     { d: 'forward', name: `${lang.t} → ${lang.n}`, verb: 'recognise' },
     { d: 'reverse', name: `${lang.n} → ${lang.t}`, verb: 'recall' },
   ])
+  const change = $derived(monthChange(data?.growth ?? []))
   const growth = $derived((data?.growth ?? []).map((g) => ({ date: g.date, value: g.known })))
-  // Growth proof under the headline: known words now vs about 30 days ago (weekly points).
-  const change = $derived(growth.length > 4 ? growth.at(-1)!.value - growth.at(-5)!.value : null)
   const activeDays = $derived((data?.activity.days ?? []).filter((d) => d.reviews > 0).length)
   const history = $derived([...(v?.history ?? [])].reverse())
-  const tiles = $derived(
+  const stats = $derived(
     data
       ? [
+          { n: data.counts.words.active, label: data.counts.words.active === 1 ? 'word' : 'words' },
           { n: data.counts.known, label: 'known' },
           { n: data.counts.mastered, label: 'mastered' },
-          { n: data.counts.words.active, label: 'active' },
-          { n: data.counts.words.total, label: 'total' },
         ]
       : [],
   )
@@ -94,144 +90,152 @@
       <button class="btn" onclick={load} disabled={loading}><Icon name="refresh" size={18} /> Try again</button>
     </div>
   {:else if !data}
-    <div class="panel hero" aria-label="Loading">
-      <span class="skel" style="width: 55%; height: 44px; border-radius: 10px"></span>
-      <span class="skel" style="width: 35%; margin-top: 14px"></span>
-      <span class="skel" style="width: 80%; margin-top: 10px"></span>
-    </div>
-    <div class="tiles" style="margin-top: 12px">
-      {#each [0, 1, 2, 3] as i (i)}<div class="tile"><span class="skel" style="width: 60%; height: 20px"></span><span class="skel" style="width: 80%; margin-top: 6px; height: 10px"></span></div>{/each}
-    </div>
-    <div class="panel" style="margin-top: 36px"><span class="skel" style="height: 110px; border-radius: 8px"></span></div>
-  {:else}
-    <!-- Hero: the estimate and where it puts you. -->
-    <div class="panel hero">
-      {#if cur}
-        <div class="big"><span class="approx">≈</span>{fmt(cur.adjusted)}</div>
-        <div class="what">English words you know</div>
-        {#if change !== null}<div class="change" class:up={change > 0}>{change > 0 ? '+' : change < 0 ? '−' : '±'}{fmt(Math.abs(change))} known in 30 days</div>{/if}
-        <div class="levels">
-          {#if cur.cefr.level}<span class="cefr">{cur.cefr.level.id}</span>{:else}<span class="cefr dim">pre-A1</span>{/if}
-          {#if cur.cefr.next}
-            {@const lo = cur.cefr.level?.size ?? 0}
-            {@const fill = Math.min(1, Math.max(0.04, (cur.adjusted - lo) / Math.max(1, cur.cefr.next.size - lo)))}
-            <div class="cefr-bar" aria-hidden="true"><i style="transform: scaleX({fill})"></i></div>
-            <span class="next">{cur.cefr.next.id} · {fmt(cur.cefr.next.size)}</span>
-          {:else}
-            <span class="next">top of the learner scale</span>
-          {/if}
-        </div>
-        <p class="native">≈ {fmt(cur.nativeEquivalent.value)} as natives count</p>
-        <p class="explain">
-          Lemmas you know among the 30,000 most frequent English ones{cur.basis === 'app' ? ', from the words known in the app only' : ''}. The native comparison is a calibration, so it's approximate.
-        </p>
-      {:else}
-        <div class="what solo">Vocabulary size needs the frequency list on the server.</div>
-      {/if}
-      {#if v?.available.test}
-        {#if v.latestTest}
-          <div class="retake">
-            <span>Last test {dateText(v.latestTest.completedAt)}</span>
-            <button class="link" onclick={() => navigate('/test')}>Retake test</button>
-          </div>
-        {:else}
-          <button class="btn primary block cta" onclick={() => navigate('/test')}>Take the 3-minute test</button>
-        {/if}
-      {/if}
-    </div>
-
-    {#if cur && v?.scale?.points.length}
-      <div class="section-label">Where that puts you</div>
-      <div class="panel ladder-panel">
-        <ScaleLadder scale={v.scale} value={cur.adjusted} />
+    <div class="group" aria-label="Loading">
+      <div class="hero">
+        <span class="skel" style="width: 55%; height: 44px; border-radius: 10px"></span>
+        <span class="skel" style="width: 35%; margin-top: 12px"></span>
+        <span class="skel" style="width: 100%; margin-top: 18px; height: 6px"></span>
       </div>
-    {/if}
-
-    <div class="section-label">Words</div>
-    <div class="tiles">
-      {#each tiles as t (t.label)}
-        <div class="tile"><b>{fmt(t.n)}</b><span>{t.label}</span></div>
-      {/each}
+      <div class="row"><span class="skel" style="width: 48%"></span></div>
     </div>
-
-    <div class="panel dirs">
-      {#each dirs as x (x.d)}
-        {@const c = data.counts.directions[x.d]}
-        {@const total = Math.max(1, c.new + c.learning + c.known + c.fading)}
-        {@const r = data.retention[x.d]}
-        <div class="dir" class:off={!c.enabled}>
-          <div class="dir-head">
-            <span class="dir-name">{x.name} <span class="verb">{x.verb}</span></span>
-            {#if c.enabled}
-              <span class="ret" title="Remembered in the last 30 days">{pct(r.rate)} <span class="faint">· {r.reviews} {r.reviews === 1 ? 'review' : 'reviews'}</span></span>
+    <div class="panel" style="margin-top: 48px"><span class="skel" style="height: 124px; border-radius: 8px"></span></div>
+    <div class="panel" style="margin-top: 48px"><span class="skel" style="height: 180px; border-radius: 8px"></span></div>
+  {:else}
+    <!-- The estimate and where it puts you; how it is worked out folds away. -->
+    <div class="group">
+      <div class="hero">
+        {#if cur}
+          <div class="big"><span class="approx">≈</span>{fmt(cur.adjusted)}</div>
+          <div class="what">English words you know{#if change}<span class="change" class:up={change > 0}>{signed(change)} in 30 days</span>{/if}</div>
+          <div class="levels">
+            {#if cur.cefr.level}<span class="cefr">{cur.cefr.level.id}</span>{:else}<span class="cefr dim">pre-A1</span>{/if}
+            {#if cur.cefr.next}
+              {@const lo = cur.cefr.level?.size ?? 0}
+              {@const fill = Math.min(1, Math.max(0.04, (cur.adjusted - lo) / Math.max(1, cur.cefr.next.size - lo)))}
+              <div class="bar" aria-hidden="true"><i style="width: {fill * 100}%"></i></div>
+              <span class="next">{cur.cefr.next.id} at {fmt(cur.cefr.next.size)}</span>
             {:else}
-              <span class="chip">off</span>
+              <span class="next">top of the learner scale</span>
             {/if}
           </div>
-          <div class="stack" role="img" aria-label="{x.name}: {c.new} new, {c.learning} learning, {c.known} known, {c.fading} fading">
-            {#if c.new}<span class="part s-new" style="flex: {c.new / total}"></span>{/if}
-            {#if c.learning}<span class="part s-learn" style="flex: {c.learning / total}"></span>{/if}
-            {#if c.known}<span class="part s-known" style="flex: {c.known / total}"></span>{/if}
-            {#if c.fading}<span class="part s-fading" style="flex: {c.fading / total}"></span>{/if}
-          </div>
-          <div class="nums">
-            <span><i class="s-new"></i>{c.new} new</span>
-            <span><i class="s-learn"></i>{c.learning} learning</span>
-            <span><i class="s-known"></i>{c.known} known</span>
-            <span><i class="s-fading"></i>{c.fading} fading</span>
-            {#if c.suspended}<span class="faint">{c.suspended} suspended</span>{/if}
-          </div>
-        </div>
-      {/each}
+        {:else}
+          <div class="what">Vocabulary size needs the frequency list on the server.</div>
+        {/if}
+      </div>
+      {#if v?.available.test}
+        <button class="row test" onclick={() => navigate('/test')}>
+          {#if v.latestTest}
+            <span class="grow">Retake the test</span>
+            <span class="value">{dateText(v.latestTest.completedAt)}</span>
+          {:else}
+            <span class="grow"><b>Take the 3-minute test</b><span class="sub">Counts what you knew before the app too</span></span>
+          {/if}
+          <Icon name="chevron" size={16} stroke={2} />
+        </button>
+      {/if}
+      {#if cur}
+        <Disclosure label="How it's counted" prose>
+          <p>Base words you know among the 30,000 most frequent in English, from {cur.basis === 'app' ? 'the words known in the app only' : 'your last test and the words known in the app'}.</p>
+          <p>The way native speakers are tested, on a longer list with rarer words, it would be about <b>{fmt(cur.nativeEquivalent.value)}</b>. That comparison is approximate.</p>
+          <p><b>Known</b>: a word you'd remember today, 9 times out of 10. <b>Mastered</b>: one that holds for three weeks and longer, both ways.</p>
+        </Disclosure>
+      {/if}
     </div>
 
-    {#if growth.length}
-      <div class="section-label">Known words · 26 weeks</div>
-      <div class="panel">
-        <div class="headline"><b>{fmt(growth.at(-1)!.value)}</b> known now{#if growth[0].value !== growth.at(-1)!.value}<span class="faint">{' · '}{growth.at(-1)!.value >= growth[0].value ? '+' : ''}{fmt(growth.at(-1)!.value - growth[0].value)} since {dateText(growth[0].date)}</span>{/if}</div>
-        <LineChart data={growth} label="Known words per week over the last 26 weeks" />
-      </div>
-    {/if}
-
-    <div class="section-label">Activity · 90 days</div>
+    <div class="section-label">Activity · {Math.round(data.activity.days.length / 7)} weeks</div>
     <div class="panel">
-      <div class="streaks">
-        <div class="streak">
+      {#if data.activity.streak.longest}
+        <div class="headline">
           <span><b>{data.activity.streak.current}</b> {data.activity.streak.current === 1 ? 'day' : 'days'} in a row</span>
+          <span class="aside">longest {data.activity.streak.longest}</span>
         </div>
-        <span class="faint">longest {data.activity.streak.longest}</span>
-      </div>
+      {/if}
       <Heatmap days={data.activity.days} />
-      <div class="legend" aria-hidden="true"><span>{activeDays} active {activeDays === 1 ? 'day' : 'days'}</span><span class="scale">Less<i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i>More</span></div>
-      <p class="foot">
-        {fmt(data.activity.totals.reviews)} reviews · {duration(data.activity.totals.timeMs)} spent
-      </p>
+      <p class="foot">{#if activeDays}{activeDays} active {activeDays === 1 ? 'day' : 'days'} · {fmt(data.activity.totals.reviews)} reviews · {duration(data.activity.totals.timeMs)}{:else}Every day you review fills a square.{/if}</p>
     </div>
 
-    {#if decks.length > 1 || decks.some((d) => d.tags?.length)}
+    {#if decks.length > 1}
       <div class="section-label">Decks</div>
-      <div class="group topics">
+      <div class="group">
         {#each decks as d (d.id)}
           {@const c = d.counts}
           {@const shown = c.total - c.dropped}
-          <div class="row topic">
-            <span class="tmain">
-              <span class="tname">{d.name}</span>
-              <!-- Words and questions vs their cards (a word has two): new and learning count cards. -->
-              <span class="tsub">{fmt(shown)} {shown === 1 ? 'item' : 'items'} · {fmt(c.known)} known · cards: {fmt(c.learning)} learning, {fmt(c.newTotal)} new</span>
-              {#if d.tags?.length}<span class="ttags">{d.tags.slice(0, 4).map((t) => `${t.tag.split('/').join(' › ')} ${t.n}`).join(' · ')}{d.tags.length > 4 ? ` · +${d.tags.length - 4}` : ''}</span>{/if}
-            </span>
-            <span class="today" aria-label="{c.due + c.new} due today"><b>{fmt(c.due + c.new)}</b> today</span>
+          <div class="row deck">
+            <span>{d.name}<span class="sub">{fmt(c.known)} of {fmt(shown)} {shown === 1 ? 'card' : 'cards'} known</span></span>
+            <span class="today"><b>{fmt(c.due + c.new)}</b> today</span>
+            <span class="bar" aria-hidden="true"><i style="width: {shown ? (c.known / shown) * 100 : 0}%"></i></span>
           </div>
         {/each}
       </div>
     {/if}
 
+    <div class="section-label">Words in the app</div>
+    <div class="panel">
+      <div class="stats">
+        {#each stats as s (s.label)}<span><b>{fmt(s.n)}</b>{s.label}</span>{/each}
+      </div>
+      {#if growth.length > 1 && growth.some((g) => g.value)}
+        {@const first = growth[0]!}
+        {@const last = growth.at(-1)!}
+        <div class="caption"><span>Known, week by week</span><span>{signed(last.value - first.value)} since {dateText(first.date)}</span></div>
+        <LineChart data={growth} label="Known words per week over the last {growth.length} weeks: from {first.value} to {last.value}" />
+      {/if}
+    </div>
+
+    <div class="section-label">By direction</div>
+    <div class="panel">
+      <table>
+        <thead>
+          <tr>
+            <td></td>
+            {#each dirs as x (x.d)}<th scope="col" class:off={!data.counts.directions[x.d].enabled}>{x.name}<span class="sub">{data.counts.directions[x.d].enabled ? x.verb : 'off'}</span></th>{/each}
+          </tr>
+        </thead>
+        <tbody>
+          <!-- The rows' shares at a glance. -->
+          <tr aria-hidden="true">
+            <td></td>
+            {#each dirs as x (x.d)}
+              {@const c = data.counts.directions[x.d]}
+              <td>
+                <span class="stack" class:off={!c.enabled}>
+                  {#if c.new}<i class="s-new" style="flex: {c.new}"></i>{/if}
+                  {#if c.learning}<i class="s-learn" style="flex: {c.learning}"></i>{/if}
+                  {#if c.known}<i class="s-known" style="flex: {c.known}"></i>{/if}
+                  {#if c.fading}<i class="s-fading" style="flex: {c.fading}"></i>{/if}
+                </span>
+              </td>
+            {/each}
+          </tr>
+          {#each stateRows(data.counts.directions) as r (r.state)}
+            <tr>
+              <th scope="row"><StateMark state={r.state} title="" />{STATE_NAMES[r.state]}</th>
+              {#each dirs as x (x.d)}<td class:off={!data.counts.directions[x.d].enabled} class:zero={!r[x.d]}>{fmt(r[x.d])}</td>{/each}
+            </tr>
+          {/each}
+          <tr class="ret">
+            <th scope="row">Remembered<span class="sub">in the last 30 days</span></th>
+            {#each dirs as x (x.d)}
+              {@const r = data.retention[x.d]}
+              <td class:off={!data.counts.directions[x.d].enabled}><b>{pct(r.rate)}</b>{#if r.reviews}<span class="sub">{fmt(r.reviews)} {r.reviews === 1 ? 'review' : 'reviews'}</span>{/if}</td>
+            {/each}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
     {#if data.coverage.some((b) => b.words)}
-      <div class="section-label">Frequency coverage</div>
+      <div class="section-label">By frequency</div>
       <div class="panel">
         <BandBars bands={data.coverage} />
-        <p class="foot">Single words in the app by frequency rank: known of in the app.</p>
+        <p class="foot">Words you know of those in the app, by how common they are in English.</p>
+      </div>
+    {/if}
+
+    {#if cur && v?.scale?.points.length}
+      <div class="section-label">Your vocabulary next to others</div>
+      <div class="panel ladder-panel">
+        <ScaleLadder scale={v.scale} value={cur.adjusted} />
       </div>
     {/if}
 
@@ -239,12 +243,10 @@
       <div class="section-label">Tests</div>
       <div class="group">
         {#each history as h (h.testId)}
-          <div class="row test">
-            <span class="grow">
-              <b>≈ {fmt(h.adjusted)}</b>
-              <span class="sub">{dateText(h.completedAt)} · ≈ {fmt(h.nativeEquivalent)} as natives count</span>
-            </span>
-            {#if !h.valid}<span class="chip">invalid</span>{:else if h.reliability === 'low'}<span class="chip">low reliability</span>{/if}
+          <div class="row">
+            <span class="grow num">≈ {fmt(h.adjusted)}<span class="sub">≈ {fmt(h.nativeEquivalent)} as natives count</span></span>
+            {#if !h.valid}<span class="chip">not used</span>{:else if h.reliability === 'low'}<span class="chip">rough</span>{/if}
+            <span class="value">{dateText(h.completedAt)}</span>
           </div>
         {/each}
       </div>
@@ -260,9 +262,9 @@
     padding: 14px;
   }
   .hero {
-    padding: 18px 16px 16px;
     display: flex;
     flex-direction: column;
+    padding: 16px 16px 18px;
   }
   .big {
     font-family: var(--font-display);
@@ -278,12 +280,17 @@
     margin-right: 6px;
   }
   .what {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
     font-size: 15px;
     color: var(--muted);
-    margin-top: 2px;
+    margin-top: 3px;
+    font-variant-numeric: tabular-nums;
   }
-  .what.solo {
-    color: var(--text);
+  .change.up {
+    color: var(--good);
+    font-weight: 500;
   }
   .levels {
     display: flex;
@@ -304,173 +311,155 @@
     background: var(--surface-2);
     border-color: var(--border);
   }
-  .cefr-bar {
+  .bar {
+    display: block;
     flex: 1;
     height: 6px;
     border-radius: 3px;
     background: var(--surface-2);
     overflow: hidden;
   }
-  .cefr-bar i {
+  .bar i {
     display: block;
     height: 100%;
     border-radius: 3px;
     background: var(--accent);
-    transform-origin: left;
   }
   .next {
-    font: 500 12.5px/1.2 var(--mono);
+    font-size: 13px;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  .native {
-    margin: 10px 0 0;
-    font-size: 15px;
-    font-variant-numeric: tabular-nums;
-  }
-  .explain {
-    margin: 6px 0 0;
-    font-size: 13px;
-    line-height: 1.4;
-    color: var(--muted);
-    text-wrap: pretty;
-  }
-  .cta {
-    margin-top: 16px;
-    min-height: 50px;
-  }
-  .retake {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-top: 12px;
-    font-size: 13px;
-    color: var(--muted);
-  }
-  .link {
+  .test b {
+    font-weight: 600;
     color: var(--accent);
-    font-weight: 600;
-    font-size: 15px;
-    min-height: 40px;
-  }
-  .ladder-panel {
-    padding: 8px 14px;
   }
 
-  .topic {
-    gap: 10px;
-  }
-  .tmain {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .tname {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 600;
-  }
-  .tsub {
-    font-size: 13px;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-  .ttags {
-    font-size: 12.5px;
-    color: var(--faint);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .today {
-    flex: none;
-    font-size: 13px;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-  .today b {
-    font-size: 17px;
-    font-weight: 650;
-    color: var(--text);
-    margin-right: 2px;
-  }
-  .tiles {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
-  }
-  .tile {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-m);
-    padding: 10px 6px 9px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: 2px;
-    min-width: 0;
-  }
-  .tile b {
-    font: 600 18px/1.15 var(--mono);
-    font-variant-numeric: tabular-nums;
-  }
-  .tile span {
-    font: 500 10.5px/1.2 var(--mono);
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-
-  .dirs {
-    margin-top: 8px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-  .dir.off {
-    opacity: 0.5;
-  }
-  .dir-head {
+  .headline {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: 8px;
     margin-bottom: 8px;
-  }
-  .dir-name {
-    font-weight: 600;
     font-size: 15px;
-  }
-  .verb {
-    font-weight: 400;
-    color: var(--muted);
-    margin-left: 4px;
-  }
-  .ret {
-    font-size: 15px;
-    font-weight: 600;
     font-variant-numeric: tabular-nums;
+  }
+  .headline b,
+  .today b {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+  .aside {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .foot {
+    margin: 10px 0 0;
+    font-size: 13px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    text-wrap: pretty;
+  }
+
+  .stats {
+    display: flex;
+    gap: 28px;
+  }
+  .caption {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 12px 0 6px;
+    padding-top: 11px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .stats span {
+    display: flex;
+    flex-direction: column;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .stats b {
+    font-family: var(--font-display);
+    font-size: 24px;
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+  thead th {
+    width: 31%;
+    padding: 0 0 6px;
+    font-weight: 600;
     white-space: nowrap;
   }
-  .ret .faint {
+  th,
+  td {
+    padding: 5px 0;
+    line-height: 1.3;
+    text-align: right;
+    vertical-align: top;
+  }
+  td + td,
+  th + th,
+  td + th {
+    padding-left: 14px;
+  }
+  tbody th {
     font-weight: 400;
-    font-size: 13px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  tbody th :global(.state-mark) {
+    margin-right: 8px;
+    vertical-align: -1.5px;
+  }
+  thead .sub {
+    font-weight: 400;
+  }
+  .zero {
+    color: var(--faint);
+  }
+  .off {
+    color: var(--faint);
+  }
+  .ret > * {
+    border-top: 1px solid var(--border);
+    padding-top: 9px;
+  }
+  tr:has(+ .ret) > * {
+    padding-bottom: 9px;
+  }
+  .ret b {
+    font-weight: 650;
   }
   .stack {
     display: flex;
-    gap: 2px;
-    height: 12px;
-    border-radius: 6px;
+    gap: 1.5px;
+    height: 8px;
+    border-radius: 4px;
     overflow: hidden;
     background: var(--surface-2);
   }
-  .part {
+  .stack i {
     min-width: 3px;
+  }
+  .stack.off {
+    filter: grayscale(1);
+    opacity: 0.5;
   }
   .s-new {
     background: var(--c-new);
@@ -486,116 +475,43 @@
     background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--c-review) 55%, transparent) 0 2px, transparent 2px 5px);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-review) 60%, transparent);
   }
-  .nums {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 12px;
-    margin-top: 8px;
-    font-size: 13px;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-  .nums span {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-  }
-  .nums i {
-    width: 9px;
-    height: 9px;
-    border-radius: 3px;
-  }
 
-  .headline {
-    font-size: 15px;
-    margin-bottom: 8px;
-    font-variant-numeric: tabular-nums;
+  .ladder-panel {
+    padding: 4px 14px;
   }
-  .headline b {
-    font-size: 20px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
+  .deck {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    padding-bottom: 14px;
   }
-  .streaks {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 12px;
-    font-size: 15px;
-    font-variant-numeric: tabular-nums;
-  }
-  .streak {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .streak :global(svg) {
-    color: var(--accent);
-  }
-  .streak b {
-    font-size: 20px;
-    font-weight: 700;
-  }
-  .foot {
-    margin: 10px 0 0;
-    font-size: 13px;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-  .faint {
-    color: var(--faint);
-  }
-  .test b {
-    font-variant-numeric: tabular-nums;
+  .deck .bar {
+    grid-column: 1 / -1;
+    height: 4px;
   }
   .grow {
     flex: 1;
     min-width: 0;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
   }
   .sub {
     display: block;
     font-size: 13px;
     color: var(--muted);
   }
-  .change {
-    margin-top: 4px;
+  .value,
+  .today {
+    flex: none;
     font-size: 15px;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
-  .change.up {
-    color: var(--good);
+  .today {
+    font-size: 13px;
   }
-  .legend {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-top: 8px;
-    font-size: 12px;
-    color: var(--muted);
-  }
-  .scale {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    color: var(--faint);
-  }
-  .scale i {
-    width: 10px;
-    height: 10px;
-    border-radius: 2px;
-    background: var(--surface-2);
-  }
-  .scale .l1 {
-    background: color-mix(in srgb, var(--accent) 30%, var(--surface-2));
-  }
-  .scale .l2 {
-    background: color-mix(in srgb, var(--accent) 55%, var(--surface-2));
-  }
-  .scale .l3 {
-    background: color-mix(in srgb, var(--accent) 78%, var(--surface-2));
-  }
-  .scale .l4 {
-    background: var(--accent);
+  .today b {
+    margin-right: 2px;
   }
 </style>

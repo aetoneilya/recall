@@ -78,17 +78,17 @@
 
 <div class="ladder" role="list" aria-label="Vocabulary scale">
   {#each visible as r, i (r.key)}
-    <div class="row" class:first={i === 0} class:last={i === visible.length - 1} role="listitem" animate:flip={{ duration: ms, easing: cubicInOut }}>
+    <div class="rung" class:first={i === 0} class:last={i === visible.length - 1} class:mine={r.kind === 'you'} role="listitem" animate:flip={{ duration: ms, easing: cubicInOut }}>
       {#if r.kind === 'you'}
         <div class="you">
           <span class="dot me"></span>
-          <span class="pill">You <b>≈ {fmt(counter.current)}</b></span>
+          <span class="label">You</span>
+          <span class="size">≈ {fmt(counter.current)}</span>
         </div>
       {:else}
         {@const reached = r.pos <= at}
         <button class="point" aria-expanded={open === r.p.id} onclick={() => (open = open === r.p.id ? null : r.p.id)}>
           <span class="dot" class:reached></span>
-          <span class="emoji" aria-hidden="true">{r.p.emoji ?? ''}</span>
           <span class="label">
             {r.p.label}
             {#if r.p.group !== 'learner'}<span class="hint">{groupHint[r.p.group] ?? r.p.group}</span>{/if}
@@ -116,47 +116,63 @@
     display: flex;
     flex-direction: column;
   }
-  .row {
+  .rung {
     position: relative;
   }
-  /* The track: a hairline through every dot. */
-  .row::before {
+  /* The track through every dot, from the first one to the last. A dot is
+     level with the first line of its label (22px down). */
+  .rung::before {
     content: '';
     position: absolute;
-    left: 11px;
+    left: 8px;
     top: 0;
     bottom: 0;
     width: 2px;
-    border-radius: 1px;
-    background: var(--surface-2);
+    background: var(--border);
   }
-  .row.first::before {
+  .rung.first::before {
     top: 22px;
   }
-  .row.last::before {
+  .rung.last::before {
     bottom: calc(100% - 22px);
   }
-  .row.first.last::before {
+  .rung.first.last::before {
     display: none;
+  }
+  /* Slides over the others when the estimate changes. */
+  .mine {
+    z-index: 1;
   }
   .point,
   .you {
     position: relative;
     display: flex;
-    align-items: center;
-    gap: 10px;
+    align-items: flex-start;
+    gap: 12px;
     width: 100%;
     min-height: 44px;
     text-align: left;
   }
-  .point:active {
-    opacity: 0.6;
+  .point:active .label {
+    color: var(--accent);
+  }
+  .you {
+    width: auto;
+    margin: 0 -8px;
+    padding: 0 8px;
+    border-radius: var(--radius-s);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 650;
+  }
+  .you .size {
+    color: inherit;
   }
   .dot {
     flex: none;
     width: 10px;
     height: 10px;
-    margin: 0 7px;
+    margin: 17px 4px 0;
     border-radius: 50%;
     background: var(--surface);
     box-shadow: inset 0 0 0 2px var(--faint);
@@ -166,51 +182,36 @@
     box-shadow: none;
   }
   .dot.me {
-    width: 16px;
-    height: 16px;
-    margin: 0 4px;
+    width: 14px;
+    height: 14px;
+    margin: 15px 2px 0;
     background: var(--accent);
-    box-shadow: 0 0 0 4px var(--accent-soft);
-  }
-  .emoji {
-    width: 22px;
-    text-align: center;
-    font-size: 17px;
-    flex: none;
+    box-shadow: 0 0 0 3px var(--accent-ring);
   }
   .label {
     flex: 1;
     min-width: 0;
     font-size: 15px;
-    line-height: 1.3;
+    line-height: 20px;
+    padding: 12px 0;
   }
   .hint {
     display: block;
-    font-size: 12.5px;
-    color: var(--faint);
+    margin-bottom: -4px;
+    font-size: 13px;
+    line-height: 17px;
+    color: var(--muted);
   }
   .size {
+    padding-top: 12px;
     font-size: 14px;
+    line-height: 20px;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  .pill {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 6px;
-    padding: 6px 12px;
-    border-radius: 999px;
-    background: var(--accent);
-    color: var(--accent-text);
-    font-size: 14px;
-    font-weight: 600;
-  }
-  .pill b {
-    font-variant-numeric: tabular-nums;
-  }
   .note {
-    margin: 0 0 8px 56px;
+    margin: -4px 0 8px 30px;
     font-size: 13px;
     line-height: 1.4;
     color: var(--muted);
@@ -220,8 +221,8 @@
     margin: 0 0 4px;
   }
   .more {
-    margin: 4px 0 0 46px;
-    min-height: 40px;
+    margin-left: 30px;
+    min-height: 44px;
     font-size: 14px;
     font-weight: 500;
     color: var(--accent);

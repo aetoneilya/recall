@@ -1,21 +1,24 @@
 <script lang="ts">
+  import { bandRows } from '../lib/progress.ts'
+  import type { Dashboard } from '../lib/types.ts'
+
   // Frequency coverage: per rank band, words in the app (light) and known
   // (solid), scaled to the fullest band.
-  let { bands }: { bands: { from: number; to: number; words: number; known: number }[] } = $props()
+  let { bands }: { bands: Dashboard['coverage'] } = $props()
 
+  const rows = $derived(bandRows(bands))
   const max = $derived(Math.max(1, ...bands.map((b) => b.words)))
-  const k = (n: number) => `${Math.round(n / 1000)}k`
 </script>
 
 <div class="bands" role="table" aria-label="Words in the app and known, by frequency band">
-  {#each bands as b (b.from)}
+  {#each rows as b (b.from)}
     <div class="band" role="row">
-      <span class="name" role="rowheader" title="Ranks {b.from.toLocaleString('en-US')}–{b.to.toLocaleString('en-US')}">{k(b.to)}</span>
+      <span class="name" role="rowheader" title="Ranks {b.from.toLocaleString('en-US')}–{b.to.toLocaleString('en-US')}">{b.name}</span>
       <span class="track" role="cell">
         <span class="app" style="width: {(b.words / max) * 100}%"></span>
         <span class="known" style="width: {(b.known / max) * 100}%"></span>
       </span>
-      <span class="nums" role="cell"><b>{b.known}</b> / {b.words}</span>
+      <span class="nums" role="cell">{#if b.words}<b>{b.known}</b> of {b.words}{:else}none{/if}</span>
     </div>
   {/each}
 </div>
@@ -24,25 +27,24 @@
   .bands {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
   }
   .band {
     display: flex;
     align-items: center;
     gap: 10px;
-    font-size: 13px;
+    font-size: 14px;
     font-variant-numeric: tabular-nums;
   }
   .name {
-    width: 30px;
-    color: var(--muted);
-    font-weight: 500;
+    width: 54px;
+    white-space: nowrap;
   }
   .track {
     position: relative;
     flex: 1;
-    height: 10px;
-    border-radius: 5px;
+    height: 8px;
+    border-radius: 4px;
     background: var(--surface-2);
     overflow: hidden;
   }
@@ -51,7 +53,7 @@
     left: 0;
     top: 0;
     bottom: 0;
-    border-radius: 5px;
+    border-radius: 4px;
   }
   .app {
     background: color-mix(in srgb, var(--accent) 30%, var(--surface-2));
@@ -60,7 +62,7 @@
     background: var(--accent);
   }
   .nums {
-    min-width: 72px;
+    min-width: 62px;
     text-align: right;
     color: var(--muted);
   }

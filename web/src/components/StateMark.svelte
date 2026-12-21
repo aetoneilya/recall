@@ -3,7 +3,8 @@
 
   // How well a card is known, as a disc that fills up: a ring for new, half
   // for learning, full for known, three quarters once it is fading. Paused
-  // or missing: a dash. The shape says it without the colour.
+  // or missing: a dash. The shape says it without the colour. An empty title:
+  // the state is named right beside it.
   let { state, title }: { state: DirState | null; title?: string } = $props()
 
   const FILL: Partial<Record<DirState, number>> = { new: 0, learning: 0.5, known: 1, fading: 0.75 }
@@ -13,7 +14,7 @@
   const LEN = 2 * Math.PI * R
 </script>
 
-<svg class="state-mark {state ?? 'none'}" width="13" height="13" viewBox="0 0 13 13" role="img" aria-label={title ?? (state ? STATE_NAMES[state] : 'No card')}>
+<svg class="state-mark {state ?? 'none'}" width="13" height="13" viewBox="0 0 13 13" role={title === '' ? undefined : 'img'} aria-hidden={title === ''} aria-label={title ?? (state ? STATE_NAMES[state] : 'No card')}>
   {#if fill === undefined}
     <path d="M3.25 6.5h6.5" />
   {:else}

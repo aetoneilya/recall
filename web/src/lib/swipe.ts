@@ -39,6 +39,9 @@ export const SLOP = 12
 // Reading a long answer by flicks, one more often lands after the end: a
 // vertical drag this soon after a scroll is still reading.
 export const SETTLE_MS = 700
+// So is one this soon after a flick that found the content at its end, however
+// many come in a row. Shorter: a swipe that did nothing works the second time.
+export const BURST_MS = 500
 
 // The axis the displacement mostly lies along; a tie goes sideways.
 export const dominantAxis = (dx: number, dy: number): Axis => (Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y')
@@ -214,7 +217,7 @@ export function swipe(node: HTMLElement, initial: SwipeOptions) {
   let y0 = 0
   // The gesture is a drag: its moves are ours (touchmove cancelled).
   let claimed = false
-  // When the content last scrolled.
+  // When the content last scrolled, or a flick last tried to.
   let scrolledAt = -Infinity
 
   const scrollState = (): ScrollState | null => {
@@ -247,6 +250,7 @@ export function swipe(node: HTMLElement, initial: SwipeOptions) {
     opts.onraw?.(x - x0, y - y0)
     const r = tracker.move(x, y, t)
     claimed = r.state === 'drag'
+    if (r.state === 'scroll') scrolledAt = Math.max(scrolledAt, performance.now() - (SETTLE_MS - BURST_MS))
     if (r.state === 'drag') {
       dx = r.dx
       dy = r.dy

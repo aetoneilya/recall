@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { createTracker, defaultThreshold, dirOf, dominantAxis, pastSlop, pressOn, release, SETTLE_MS, SLOP, verticalAllowed, type ScrollState } from './swipe.ts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { BURST_MS, createTracker, defaultThreshold, dirOf, dominantAxis, pastSlop, pressOn, release, SETTLE_MS, SLOP, swipe, verticalAllowed, type ScrollState, type SwipeDir } from './swipe.ts'
 
 const fits: ScrollState = { top: 0, height: 400, client: 500, idle: Infinity }
 const atTop: ScrollState = { top: 0, height: 1200, client: 500, idle: Infinity }
@@ -221,5 +221,59 @@ describe('defaultThreshold', () => {
     expect(defaultThreshold('x', 360, 600)).toBeCloseTo(100.8)
     expect(defaultThreshold('y', 360, 500)).toBe(90)
     expect(defaultThreshold('x', 800, 900)).toBe(110)
+  })
+})
+
+describe('a long answer flicked through', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  // The action on a stand-in for a card scrolled to its end, on our own clock.
+  function atEnd() {
+    vi.useFakeTimers({ toFake: ['performance'] })
+    vi.stubGlobal('window', new EventTarget())
+    const box = { clientWidth: 360, clientHeight: 500, scrollTop: 700, scrollHeight: 1200 }
+    const card = Object.assign(new EventTarget(), box) as unknown as HTMLElement
+    const rated: (SwipeDir | null)[] = []
+    swipe(card, { axes: 'xy', scroller: () => card, onend: (dir) => rated.push(dir) })
+    const touch = (type: string, clientY: number) => {
+      const t = { identifier: 1, clientX: 180, clientY }
+      card.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { touches: [t], changedTouches: [t] }))
+    }
+    const flickUp = () => {
+      touch('touchstart', 400)
+      for (let i = 1; i <= 6; i++) {
+        vi.advanceTimersByTime(15)
+        touch('touchmove', 400 - i * 40)
+      }
+      touch('touchend', 160)
+    }
+    card.dispatchEvent(new Event('scroll'))
+    return { rated, flickUp }
+  }
+
+  it('is never rated by a burst of flicks past its end', () => {
+    const { rated, flickUp } = atEnd()
+    for (let i = 0; i < 8; i++) {
+      vi.advanceTimersByTime(300)
+      flickUp()
+    }
+    expect(rated).toEqual([])
+  })
+
+  it('is rated by a swipe after a look: once settled, or on the second try', () => {
+    const settled = atEnd()
+    vi.advanceTimersByTime(SETTLE_MS)
+    settled.flickUp()
+    expect(settled.rated).toEqual(['up'])
+
+    const again = atEnd()
+    vi.advanceTimersByTime(300)
+    again.flickUp()
+    vi.advanceTimersByTime(BURST_MS)
+    again.flickUp()
+    expect(again.rated).toEqual(['up'])
   })
 })
